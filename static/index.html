@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DocRec — documente seus vídeos</title>
+  <link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <img id="mascot" src="/doczin.svg?state=happy&size=52" width="52" height="52" alt="Doczin">
+      <div>
+        <h1>DocRec</h1>
+        <p class="muted">O Doczin documenta seus vídeos: transcrição, quadros, resumo e documento no estilo da sua empresa.</p>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Seções">
+      <a href="#docs" id="nav-docs" class="on">Documentos</a>
+      <a href="#estilo" id="nav-estilo">Estilo da documentação</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap" id="view-docs">
+  <div id="banners"></div>
+
+  <section class="card" aria-labelledby="enviar">
+    <h2 id="enviar">1. Enviar arquivos</h2>
+    <label id="drop" class="drop" tabindex="0">
+      <input id="file" type="file" multiple hidden
+             accept="video/*,audio/*,.mkv,.avi,.mov,.mp4,.m4v,.webm,.wmv,.flv,.mpg,.mpeg,.ts,.3gp,.mp3,.m4a,.wav,.ogg,.flac">
+      <strong>Arraste os vídeos aqui</strong>
+      <span>ou clique para escolher. Pode ser um, dezenas ou centenas, de qualquer tamanho.</span>
+    </label>
+    <div id="uploads" class="uploads"></div>
+
+    <details class="opts" open>
+      <summary>Opções do que fazer com cada vídeo</summary>
+      <div class="grid">
+        <fieldset>
+          <legend>Transcrição</legend>
+          <label class="chk"><input type="checkbox" id="o-transcribe"> Transcrever a fala</label>
+          <label>Idioma
+            <select id="o-language">
+              <option value="auto">Detectar sozinho</option>
+              <option value="pt">Português</option>
+              <option value="en">Inglês</option>
+              <option value="es">Espanhol</option>
+              <option value="fr">Francês</option>
+              <option value="de">Alemão</option>
+              <option value="it">Italiano</option>
+            </select>
+          </label>
+          <label id="model-wrap">Qualidade (modelo local)
+            <select id="o-model">
+              <option value="">Padrão do servidor</option>
+              <option value="tiny">tiny — mais rápido</option>
+              <option value="base">base</option>
+              <option value="small">small — equilibrado</option>
+              <option value="medium">medium — mais preciso, bem mais lento</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Imagens</legend>
+          <label class="chk"><input type="checkbox" id="o-frames"> Extrair quadros-chave</label>
+          <label>Máximo de quadros por vídeo
+            <input type="number" id="o-frames-max" min="1" max="200" value="40">
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Conversão para mp4</legend>
+          <label class="chk"><input type="checkbox" id="o-compress"> Converter e comprimir (H.264)</label>
+          <label>Resolução máxima
+            <select id="o-height">
+              <option value="480">480p — bem leve</option>
+              <option value="720" selected>720p</option>
+              <option value="1080">1080p</option>
+              <option value="0">Manter a original</option>
+            </select>
+          </label>
+          <label class="chk"><input type="checkbox" id="o-delete"> Apagar o original depois (economiza disco)</label>
+        </fieldset>
+        <fieldset>
+          <legend>Resumo com IA (Claude)</legend>
+          <label class="chk"><input type="checkbox" id="o-summary"> Gerar resumo e tópicos</label>
+          <label class="chk"><input type="checkbox" id="o-analyze"> Também olhar até 6 quadros</label>
+          <p class="hint" id="summary-hint"></p>
+        </fieldset>
+      </div>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="biblioteca">
+    <div class="lib-head">
+      <h2 id="biblioteca">2. Biblioteca</h2>
+      <input id="search" type="search" placeholder="Buscar dentro das transcrições e resumos…" aria-label="Buscar">
+      <a id="export-all" class="btn" href="/api/export.zip">Baixar toda a documentação (.zip)</a>
+    </div>
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" hidden><img id="empty-img" src="/doczin.svg?state=sleep&size=96" width="96" height="96" alt=""><p id="empty-text" class="muted">Nenhum vídeo ainda. Envie o primeiro acima.</p></div>
+  </section>
+</main>
+
+
+<main class="wrap" id="view-estilo" hidden>
+  <div class="style-head">
+    <div>
+      <h2 class="big">Estilo da documentação</h2>
+      <p class="muted">Defina uma vez como os documentos devem ficar: logo, cores, fontes e jeito de escrever. A prévia ao lado mostra o resultado.</p>
+    </div>
+    <div class="style-actions">
+      <span id="dirty" class="muted" hidden>Alterações não salvas</span>
+      <button class="btn primary" id="st-save">Salvar estilo</button>
+    </div>
+  </div>
+
+  <div class="style-grid">
+    <form id="style-form" class="style-form" onsubmit="return false">
+      <fieldset>
+        <legend>Identidade</legend>
+        <label>Nome da empresa
+          <input type="text" id="st-company" maxlength="120" placeholder="Ex.: Libercon Engenharia">
+        </label>
+        <div class="logo-row">
+          <div class="logo-box" id="st-logo-box"><span class="muted">sem logo</span></div>
+          <div class="stack">
+            <label class="btn small file">Enviar logo<input type="file" id="st-logo-file" accept=".png,.jpg,.jpeg,.svg,.webp" hidden></label>
+            <button type="button" class="btn small danger" id="st-logo-del" hidden>Remover logo</button>
+            <span class="hint">PNG, JPG, SVG ou WEBP, até 5 MB. Fundo transparente fica melhor.</span>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Paleta de cores</legend>
+        <div class="presets" id="st-presets"></div>
+        <div class="colors" id="st-colors"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Fontes</legend>
+        <div class="font-row" id="st-font-heading"></div>
+        <div class="font-row" id="st-font-body"></div>
+        <span class="hint">As fontes da lista saem certas no PDF. Para a fonte exata da empresa, envie o arquivo (.ttf, .otf, .woff ou .woff2).</span>
+      </fieldset>
+
+      <fieldset>
+        <legend>Layout do documento</legend>
+        <div class="two">
+          <label>Tamanho da página
+            <select id="st-page"><option value="A4">A4</option><option value="Letter">Carta (Letter)</option></select>
+          </label>
+          <label>Quadros por linha
+            <select id="st-fpr"><option>2</option><option>3</option><option>4</option></select>
+          </label>
+        </div>
+        <label class="chk"><input type="checkbox" id="st-cover"> Página de capa</label>
+        <label class="chk"><input type="checkbox" id="st-doczin"> Mostrar o Doczin na capa (nas cores da empresa)</label>
+        <label>Texto do rodapé
+          <input type="text" id="st-footer" maxlength="200" placeholder="Ex.: Documento interno — uso restrito">
+        </label>
+        <div class="checks">
+          <span class="muted">Incluir no documento:</span>
+          <label class="chk"><input type="checkbox" data-show="metadata"> Ficha técnica</label>
+          <label class="chk"><input type="checkbox" data-show="summary"> Resumo</label>
+          <label class="chk"><input type="checkbox" data-show="transcript"> Transcrição</label>
+          <label class="chk"><input type="checkbox" data-show="frames"> Quadros</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Como o Doczin escreve (resumo com IA)</legend>
+        <div class="two">
+          <label>Idioma da documentação
+            <select id="st-lang"><option value="pt-BR">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option></select>
+          </label>
+          <label>Tom
+            <select id="st-tone"><option value="formal">Formal e técnico</option><option value="neutro">Neutro e claro</option><option value="descontraido">Leve e direto</option></select>
+          </label>
+        </div>
+        <label>Nível de detalhe
+          <select id="st-detail"><option value="curto">Curto</option><option value="medio">Médio</option><option value="detalhado">Detalhado</option></select>
+        </label>
+        <div class="checks">
+          <span class="muted">Seções do resumo:</span>
+          <label class="chk"><input type="checkbox" data-sec="resumo"> Resumo</label>
+          <label class="chk"><input type="checkbox" data-sec="topicos"> Tópicos com horário</label>
+          <label class="chk"><input type="checkbox" data-sec="decisoes"> Decisões e pendências</label>
+          <label class="chk"><input type="checkbox" data-sec="termos"> Nomes e termos citados</label>
+        </div>
+        <label>Instruções extras para a IA (opcional)
+          <textarea id="st-instr" rows="3" maxlength="1500" placeholder="Ex.: Sempre cite o número do contrato. Use o termo “frente de obra”, não “canteiro”."></textarea>
+        </label>
+        <span class="hint">Vale para os próximos resumos. Para refazer um resumo já gerado, reprocese o vídeo (isso gasta tokens). O visual (cores, fontes, logo) você aplica nos documentos antigos sem gastar nada.</span>
+      </fieldset>
+
+      <div class="style-foot">
+        <button type="button" class="btn" id="st-reset">Restaurar padrão</button>
+        <button type="button" class="btn" id="st-apply">Aplicar o estilo salvo a todos os documentos já gerados</button>
+        <span id="st-apply-status" class="muted"></span>
+      </div>
+    </form>
+
+    <aside class="style-preview">
+      <div class="pv-title">Prévia <span class="muted">(capa e primeira página)</span></div>
+      <iframe id="st-preview" title="Prévia do documento" sandbox="allow-scripts"></iframe>
+    </aside>
+  </div>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <button id="m-close" class="x" aria-label="Fechar">×</button>
+    <div id="m-body"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

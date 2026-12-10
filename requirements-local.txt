@@ -1,0 +1,2 @@
+# Transcrição local (sem API). Instalado por padrão no Dockerfile.
+faster-whisper>=1.0
