@@ -53,7 +53,7 @@ a { color: var(--accent); }
   border-bottom: 1px solid var(--line); }
 .top-in { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.brand img { width: 40px; height: 40px; flex: none; filter: drop-shadow(0 4px 14px rgba(124,108,255,.45)); }
+.brand img { width: 46px; height: 46px; flex: none; filter: drop-shadow(0 4px 14px rgba(124,108,255,.45)); }
 .brand h1 { margin: 0; font-size: 20px; line-height: 1.1; letter-spacing: -.02em; }
 .brand p { display: none; margin: 2px 0 0; font-size: 13px; }
 .top-right { display: flex; align-items: center; gap: 8px; }
@@ -90,6 +90,12 @@ main.wrap { padding-bottom: 110px; }
 .up .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { grid-column: 1 / -1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--grad); width: 0; transition: width .3s; border-radius: 99px; }
+
+.busy { display: flex; gap: 14px; align-items: center; margin-top: 14px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line-hi);
+  background: linear-gradient(120deg, var(--soft), transparent); } .busy[hidden] { display: none; }
+.busy img { flex: none; width: 72px; height: 72px; }
+.busy strong { display: block; font-size: 15px; margin-bottom: 2px; }
+.busy .muted { font-size: 13px; }
 
 /* ---------- opções e formulários ---------- */
 .opts { margin-top: 16px; }
@@ -203,7 +209,7 @@ audio { background: none; }
 /* ---------- tablet / computador ---------- */
 @media (min-width: 720px) {
   body { font-size: 15.5px; }
-  .brand img { width: 46px; height: 46px; }
+  .brand img { width: 56px; height: 56px; }
   .brand h1 { font-size: 22px; }
   .top { padding: 14px 0; min-height: 76px; }
   .nav { position: fixed; left: 50%; right: auto; top: 18px; bottom: auto; transform: translateX(-50%); padding: 4px; border-radius: 99px; box-shadow: none; background: var(--card-solid); }

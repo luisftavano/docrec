@@ -13,6 +13,21 @@
   function updateMascot() {
     const busy = uploads.some((u) => u.status === 'up') || videos.some((v) => v.status === 'processing' || v.status === 'queued');
     setMascot(dragging ? 'wow' : busy ? 'working' : 'happy');
+    // faixa com o Doczin grande "carregando" enquanto há envio ou processamento
+    const box = document.getElementById('busy');
+    if (box) {
+      const up = uploads.filter((u) => u.status === 'up').length;
+      const proc = videos.filter((v) => v.status === 'processing' || v.status === 'queued').length;
+      box.hidden = !(up || proc);
+      if (up || proc) {
+        const parts = [];
+        if (up) parts.push(`enviando ${up} arquivo${up > 1 ? 's' : ''}`);
+        if (proc) parts.push(`processando ${proc} vídeo${proc > 1 ? 's' : ''}`);
+        document.getElementById('busy-text').textContent = 'O Doczin está ' + parts.join(' e ') + '…';
+        const img = document.getElementById('busy-img');
+        if (!img.dataset.on) { img.src = dzUrl('working', 84); img.dataset.on = '1'; }
+      } else { document.getElementById('busy-img').dataset.on = ''; }
+    }
   }
 
   let cfg = { transcribe: { ok: false }, summary: false };
