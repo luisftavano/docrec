@@ -121,6 +121,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .btn.small { padding: 6px 12px; font-size: 13px; min-height: 34px; }
 .btn[disabled] { opacity: .5; cursor: not-allowed; transform: none; }
 
+.doc-box { display: grid; gap: 12px; margin-top: 12px; padding: 14px; border: 1px solid var(--line-hi); border-radius: 14px;
+  background: linear-gradient(120deg, var(--soft), transparent); }
+.doc-box textarea { resize: vertical; min-height: 84px; }
+
 /* ---------- biblioteca ---------- */
 .lib-head { display: grid; gap: 10px; margin-bottom: 14px; }
 .lib-head h2 { margin: 0; }

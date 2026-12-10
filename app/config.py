@@ -18,9 +18,17 @@ TRANSCRIBE_API_KEY = os.environ.get("TRANSCRIBE_API_KEY", "")
 TRANSCRIBE_MODEL = os.environ.get("TRANSCRIBE_MODEL", "whisper-1")
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")  # tiny, base, small, medium
 
-# Resumo por IA (opcional).
+# Documento com resumo e pontos-chave (IA). Dois jeitos:
+#  - Anthropic (Claude): defina ANTHROPIC_API_KEY. Melhor qualidade, pago por uso.
+#  - API compatível com OpenAI (Groq grátis, OpenAI...): LLM_BASE_URL + LLM_API_KEY + LLM_MODEL.
+#    Se a transcrição já usa a Groq, a mesma chave serve (LLM_API_KEY vazio).
+# LLM_PROVIDER: auto (padrão) | anthropic | openai | none
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "auto").lower()
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "").rstrip("/")
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
+LLM_MODEL = os.environ.get("LLM_MODEL", "")
 
 CHUNK_SIZE = 8 * 1024 * 1024  # upload em pedaços de 8 MB
 WORKERS = max(1, int(os.environ.get("WORKERS", "1")))

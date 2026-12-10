@@ -11,7 +11,9 @@ from .media import MediaError, fmt_time, probe, run_ffmpeg
 log = logging.getLogger("docrec")
 
 OUTPUTS = ["audio.mp3", "compressed.mp4", "transcript.txt", "transcript.srt", "transcript.json",
-           "summary.md", "documento.md", "documento.html", "documento.pdf", "frames.json", "meta.json"]
+           "summary.md", "report.json", "documento.md", "documento.html", "documento.pdf", "frames.json", "meta.json"]
+# Ao "refazer só o resumo", estes arquivos são mantidos (transcrição, áudio, quadros, versão comprimida).
+KEEP_ON_REUSE = {"audio.mp3", "compressed.mp4", "transcript.txt", "transcript.srt", "transcript.json", "frames.json", "meta.json"}
 
 
 def video_dir(video_id: str) -> Path:
@@ -64,15 +66,22 @@ def process(video_id: str) -> None:
 
 def _process(video_id: str, row) -> None:
     opts = json.loads(row["options"])
+    reuse = bool(opts.pop("reuse_transcript", False))  # vale só para esta execução
+    if "reuse_transcript" in json.loads(row["options"]):
+        db.update(video_id, options=json.dumps(opts))
     vdir = video_dir(video_id)
     src = original_file(video_id)
     if src is None:
         raise MediaError("O arquivo original não está mais no servidor.")
 
     # Reprocessar: apaga só o que foi gerado antes, nunca o original.
+    reuse = reuse and (vdir / "transcript.json").exists()
     for name in OUTPUTS:
+        if reuse and name in KEEP_ON_REUSE:
+            continue
         (vdir / name).unlink(missing_ok=True)
-    shutil.rmtree(vdir / "frames", ignore_errors=True)
+    if not reuse:
+        shutil.rmtree(vdir / "frames", ignore_errors=True)
     db.update(video_id, error="", warning="", summary="", language="", progress=0, step="Lendo o arquivo")
 
     meta = probe(src)
@@ -88,8 +97,10 @@ def _process(video_id: str, row) -> None:
     if opts.get("transcribe") and not meta["has_audio"]:
         warnings.append("O arquivo não tem áudio, então não há transcrição.")
     if want_summary and not summarize.available():
-        warnings.append("Resumo ignorado: falta ANTHROPIC_API_KEY no servidor.")
+        warnings.append("Documento com resumo não gerado: nenhuma IA de texto configurada no servidor.")
         want_summary = False
+    if reuse:  # reaproveita o que já existe; só a IA e o documento são refeitos
+        want_transcribe = want_frames = want_compress = False
 
     plan = []
     if want_transcribe:
@@ -106,6 +117,11 @@ def _process(video_id: str, row) -> None:
     segments: list[dict] = []
     language = ""
     frames: list[dict] = []
+    if reuse:
+        tj = json.loads((vdir / "transcript.json").read_text(encoding="utf-8"))
+        segments, language = tj.get("segments", []), tj.get("language", "")
+        if (vdir / "frames.json").exists():
+            frames = json.loads((vdir / "frames.json").read_text(encoding="utf-8"))
 
     if want_transcribe:
         prog.start("audio")
@@ -126,7 +142,7 @@ def _process(video_id: str, row) -> None:
 
     if want_frames:
         prog.start("frames")
-        frames = _extract_frames(src, vdir, duration, int(opts.get("frames_max", 40)), prog.frac)
+        frames = _extract_frames(src, vdir, duration, int(opts.get("frames_max", 60)), prog.frac)
         prog.finish_step()
 
     if want_compress:
@@ -139,22 +155,25 @@ def _process(video_id: str, row) -> None:
         prog.finish_step()
 
     summary = ""
+    report: dict | None = None
     if want_summary:
         prog.start("summary")
-        picks = _pick_frames(vdir, frames, 6) if opts.get("analyze_frames") else []
-        if segments or picks:
+        if segments:
             try:
-                summary = summarize.summarize(row["name"], duration, segments, picks,
-                                              brandmod.load()["writing"])
+                report = summarize.generate(row["name"], duration, segments, opts.get("context", ""),
+                                            opts.get("doc_type", "geral"), brandmod.load()["writing"], prog.frac)
+                summary = summarize.to_markdown(report)
+                (vdir / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
             except Exception as e:  # noqa: BLE001
-                warnings.append(f"Resumo falhou: {type(e).__name__}: {str(e)[:200]}")
+                warnings.append(f"Resumo falhou: {type(e).__name__}: {str(e)[:240]}")
         else:
-            warnings.append("Resumo não gerado: não há transcrição nem quadros para analisar.")
+            warnings.append("Resumo não gerado: não há transcrição para resumir.")
         prog.finish_step()
 
     prog.start("docs")
-    _write_documents(vdir, row["name"], meta, language, segments, frames, summary, warnings)
-    warnings += render.build_documents(vdir, row["name"], meta, language, segments, frames, summary, list(warnings))
+    _write_documents(vdir, row["name"], meta, language, segments, frames, summary, warnings, report)
+    warnings += render.build_documents(vdir, row["name"], meta, language, segments, frames, summary, list(warnings),
+                                       report=report)
     db.index_for_search(video_id, row["name"], summary + "\n" + " ".join(s["text"] for s in segments))
     prog.finish_step()
 
@@ -178,15 +197,8 @@ def _extract_frames(src: Path, vdir: Path, duration: float, max_frames: int, on_
     return frames
 
 
-def _pick_frames(vdir: Path, frames: list[dict], n: int) -> list[Path]:
-    if not frames:
-        return []
-    step = max(1, len(frames) // n)
-    return [vdir / f["file"] for f in frames[::step][:n]]
-
-
 def _write_documents(vdir: Path, name: str, meta: dict, language: str, segments: list[dict],
-                     frames: list[dict], summary: str, warnings: list[str]) -> None:
+                     frames: list[dict], summary: str, warnings: list[str], report: dict | None = None) -> None:
     (vdir / "transcript.json").write_text(
         json.dumps({"language": language, "segments": segments}, ensure_ascii=False), encoding="utf-8")
     (vdir / "transcript.txt").write_text(
@@ -214,8 +226,11 @@ def _write_documents(vdir: Path, name: str, meta: dict, language: str, segments:
         lines += ["> **Avisos:** " + " ".join(warnings), ""]
     if summary:
         lines += [summary, ""]
-    if segments:
-        lines += ["## Transcrição", ""] + [f"- **[{fmt_time(s['start'])}]** {s['text']}" for s in segments] + [""]
-    if frames:
-        lines += ["## Quadros", ""] + [f"- [{fmt_time(f['t'])}]({f['file']})" for f in frames] + [""]
+    if report:
+        lines += ["_A transcrição completa está em transcript.txt._", ""]
+    else:
+        if segments:
+            lines += ["## Transcrição", ""] + [f"- **[{fmt_time(s['start'])}]** {s['text']}" for s in segments] + [""]
+        if frames:
+            lines += ["## Quadros", ""] + [f"- [{fmt_time(f['t'])}]({f['file']})" for f in frames] + [""]
     (vdir / "documento.md").write_text("\n".join(lines), encoding="utf-8")

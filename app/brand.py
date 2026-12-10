@@ -31,7 +31,7 @@ DEFAULT = {
     "fonts": {"heading": {"source": "system", "family": "Inter", "file": None},
               "body": {"source": "system", "family": "Inter", "file": None}},
     "layout": {"page": "A4", "cover": True, "doczin": True, "footer": "", "frames_per_row": 3,
-               "show": {"metadata": True, "summary": True, "transcript": True, "frames": True}},
+               "show": {"metadata": True, "summary": True, "transcript": False, "frames": True}},
     "writing": {"language": "pt-BR", "tone": "neutro", "detail": "medio",
                 "sections": {"resumo": True, "topicos": True, "decisoes": True, "termos": True},
                 "instructions": ""},

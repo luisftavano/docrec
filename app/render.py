@@ -17,15 +17,27 @@ UI = {
     "pt-BR": {"doc": "Documentação de vídeo", "meta": "Ficha técnica", "summary": "Resumo", "transcript": "Transcrição",
               "frames": "Quadros", "duration": "Duração", "format": "Formato", "resolution": "Resolução",
               "fps": "Quadros por segundo", "language": "Idioma falado", "recorded": "Gravado em", "audio_only": "somente áudio",
-              "page": "Página", "of": "de", "warnings": "Avisos", "generated": "Gerado em", "time": "Tempo", "text": "Fala"},
+              "page": "Página", "of": "de", "warnings": "Avisos", "generated": "Gerado em", "time": "Tempo", "text": "Fala",
+              "key": "Pontos-chave", "steps": "Passo a passo", "decisions": "Decisões", "actions": "Ações e pendências",
+              "glossary": "Glossário", "goal": "Objetivo deste documento", "at": "no vídeo", "kinds": {
+                  "geral": "Documentação de vídeo", "aula": "Documentação de aula", "reuniao": "Ata de reunião",
+                  "treinamento": "Material de treinamento"}},
     "en": {"doc": "Video documentation", "meta": "Technical details", "summary": "Summary", "transcript": "Transcript",
            "frames": "Frames", "duration": "Duration", "format": "Format", "resolution": "Resolution",
            "fps": "Frames per second", "language": "Spoken language", "recorded": "Recorded on", "audio_only": "audio only",
-           "page": "Page", "of": "of", "warnings": "Notices", "generated": "Generated on", "time": "Time", "text": "Speech"},
+           "page": "Page", "of": "of", "warnings": "Notices", "generated": "Generated on", "time": "Time", "text": "Speech",
+           "key": "Key points", "steps": "Step by step", "decisions": "Decisions", "actions": "Actions and open items",
+           "glossary": "Glossary", "goal": "Purpose of this document", "at": "in the video", "kinds": {
+               "geral": "Video documentation", "aula": "Lesson notes", "reuniao": "Meeting minutes",
+               "treinamento": "Training material"}},
     "es": {"doc": "Documentación de video", "meta": "Ficha técnica", "summary": "Resumen", "transcript": "Transcripción",
            "frames": "Cuadros", "duration": "Duración", "format": "Formato", "resolution": "Resolución",
            "fps": "Cuadros por segundo", "language": "Idioma hablado", "recorded": "Grabado el", "audio_only": "solo audio",
-           "page": "Página", "of": "de", "warnings": "Avisos", "generated": "Generado el", "time": "Tiempo", "text": "Habla"},
+           "page": "Página", "of": "de", "warnings": "Avisos", "generated": "Generado el", "time": "Tiempo", "text": "Habla",
+           "key": "Puntos clave", "steps": "Paso a paso", "decisions": "Decisiones", "actions": "Acciones y pendientes",
+           "glossary": "Glosario", "goal": "Objetivo de este documento", "at": "en el video", "kinds": {
+               "geral": "Documentación de video", "aula": "Apuntes de clase", "reuniao": "Acta de reunión",
+               "treinamento": "Material de capacitación"}},
 }
 MONTHS = {"pt-BR": ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
           "en": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
@@ -136,6 +148,16 @@ table{{border-collapse:collapse;width:100%}}
 .frames figure:nth-child({fps_row}n){{margin-right:0}}
 .frames img{{width:100%;display:block;border-radius:3pt;border:.5pt solid {c['muted']}55}}
 .frames figcaption{{font-size:8pt;color:var(--muted);text-align:center;margin-top:2pt;font-family:'DejaVu Sans Mono','Liberation Mono',monospace}}
+.at{{font-size:8.5pt;font-weight:400;color:var(--muted);margin-left:8pt;font-family:'DejaVu Sans Mono','Liberation Mono',monospace;white-space:nowrap}}
+.goal{{border:.6pt solid {c['muted']}66;border-left:3pt solid var(--primary);border-radius:3pt;padding:7pt 11pt;margin:10pt 0 4pt;font-size:10pt}}
+.goal b{{color:var(--primary)}}
+.key{{background:{c['primary']}12;border-radius:4pt;padding:8pt 10pt 8pt 26pt;margin:6pt 0}}
+.sec ol{{margin:5pt 0;padding-left:18pt}}
+.sec h3{{margin:9pt 0 3pt}}
+.shot{{margin:8pt 0 10pt;break-inside:avoid;text-align:center}}
+.shot img{{max-width:100%;max-height:78mm;border-radius:3pt;border:.5pt solid {c['muted']}55}}
+.shot figcaption{{font-size:8pt;color:var(--muted);margin-top:2pt;font-family:'DejaVu Sans Mono','Liberation Mono',monospace}}
+dl.gl dt{{font-weight:700;color:var(--secondary);margin-top:5pt}} dl.gl dd{{margin:0 0 0 12pt}}
 .notice{{background:{c['accent']}22;border-left:3pt solid var(--accent);padding:6pt 10pt;margin:10pt 0;font-size:9.5pt}}
 .cover{{position:relative;overflow:hidden;background:var(--bg)}}
 .cover .band{{background:var(--primary);color:#fff;height:15mm;padding:0 20mm;display:flex;align-items:center;font-family:{stack_h};font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:9pt}}
@@ -182,6 +204,9 @@ body{{padding:14px 0;background:#e9ebf0}}
 """
 
     # ----------------------------------------------------------- partes
+    report = doc.get("report")
+    kicker = t["kinds"].get((report or {}).get("tipo", "geral"), t["doc"]) if report else t["doc"]
+    title = (report or {}).get("titulo") or doc["name"]
     cover_html = ""
     if lay["cover"]:
         mascot = ""
@@ -192,8 +217,8 @@ body{{padding:14px 0;background:#e9ebf0}}
   <div class="band">{esc(company) or 'DocRec'}</div>
   <div class="inner">
     {f'<img class="logo" src="{logo}" alt="">' if logo else ''}
-    <div class="kicker">{esc(t['doc'])}</div>
-    <h1>{esc(doc['name'])}</h1>
+    <div class="kicker">{esc(kicker)}</div>
+    <h1>{esc(title)}</h1>
     <div class="accent"></div>
     <div class="sub">{esc(fmt_time(meta['duration']))} · {esc(_pretty_date(lang, now))}</div>
   </div>
@@ -203,13 +228,14 @@ body{{padding:14px 0;background:#e9ebf0}}
 
     head_html = ""
     if not lay["cover"]:
-        head_html = f"""<div class="head">{f'<img src="{logo}" alt="">' if logo else ''}<div><h1>{esc(doc['name'])}</h1>
+        head_html = f"""<div class="head">{f'<img src="{logo}" alt="">' if logo else ''}<div><h1>{esc(title)}</h1>
 <div style="color:var(--muted);font-size:9.5pt">{esc(company)}{' · ' if company else ''}{esc(_pretty_date(lang, now))}</div></div></div>"""
 
     sections = []
     if doc.get("warnings"):
         sections.append(f'<div class="notice"><strong>{esc(t["warnings"])}:</strong> {esc(" ".join(doc["warnings"]))}</div>')
-    if lay["show"]["metadata"]:
+
+    def meta_table() -> str:
         res = f"{meta['width']}×{meta['height']}" if meta.get("has_video") else t["audio_only"]
         rows = [(t["duration"], fmt_time(meta["duration"])), (t["format"], meta.get("container", "")), (t["resolution"], res)]
         if meta.get("has_video") and meta.get("fps"):
@@ -218,16 +244,51 @@ body{{padding:14px 0;background:#e9ebf0}}
             rows.append((t["language"], doc["language"]))
         if meta.get("creation_time"):
             rows.append((t["recorded"], meta["creation_time"]))
-        sections.append(f'<h2>{esc(t["meta"])}</h2><table class="meta">' + "".join(
-            f"<tr><td>{esc(k)}</td><td>{esc(v)}</td></tr>" for k, v in rows) + "</table>")
-    if lay["show"]["summary"] and doc.get("summary"):
-        sections.append(md_to_html(doc["summary"]))  # os "##" do resumo viram os títulos de seção
-    if lay["show"]["transcript"] and doc.get("segments"):
-        sections.append(f'<h2>{esc(t["transcript"])}</h2><table class="tr">' + "".join(
-            f"<tr><td>{fmt_time(s['start'])}</td><td>{esc(s['text'])}</td></tr>" for s in doc["segments"]) + "</table>")
-    if lay["show"]["frames"] and doc.get("frames"):
-        sections.append(f'<h2>{esc(t["frames"])}</h2><div class="frames">' + "".join(
-            f'<figure><img src="{f["src"]}" alt=""><figcaption>{fmt_time(f["t"])}</figcaption></figure>' for f in doc["frames"]) + "</div>")
+        return f'<h2>{esc(t["meta"])}</h2><table class="meta">' + "".join(
+            f"<tr><td>{esc(k)}</td><td>{esc(v)}</td></tr>" for k, v in rows) + "</table>"
+
+    def transcript_table() -> str:
+        return f'<h2>{esc(t["transcript"])}</h2><table class="tr">' + "".join(
+            f"<tr><td>{fmt_time(s['start'])}</td><td>{esc(s['text'])}</td></tr>" for s in doc["segments"]) + "</table>"
+
+    if report and lay["show"]["summary"]:
+        if report.get("contexto"):
+            sections.append(f'<div class="goal"><b>{esc(t["goal"])}:</b> {esc(report["contexto"][:600])}</div>')
+        if report.get("resumo"):
+            sections.append(f'<h2>{esc(t["summary"])}</h2>' + "".join(f"<p>{esc(p)}</p>" for p in report["resumo"].split("\n") if p.strip()))
+        if report.get("pontos_chave"):
+            sections.append(f'<h2>{esc(t["key"])}</h2><ul class="key">' + "".join(f"<li>{esc(p)}</li>" for p in report["pontos_chave"]) + "</ul>")
+        for sec in report.get("secoes", []):
+            h = f'<div class="sec"><h2>{esc(sec["titulo"])}<span class="at">▶ {fmt_time(sec["inicio"])}</span></h2>'
+            if sec.get("pontos"):
+                h += "<ul>" + "".join(f"<li>{esc(p)}</li>" for p in sec["pontos"]) + "</ul>"
+            if sec.get("passos"):
+                h += f'<h3>{esc(t["steps"])}</h3><ol>' + "".join(f"<li>{esc(p)}</li>" for p in sec["passos"]) + "</ol>"
+            if lay["show"]["frames"]:
+                for im in sec.get("_imgs", []):
+                    h += f'<figure class="shot"><img src="{im["src"]}" alt=""><figcaption>{fmt_time(im["t"])}</figcaption></figure>'
+            sections.append(h + "</div>")
+        for key, label in (("decisoes", "decisions"), ("acoes", "actions")):
+            if report.get(key):
+                sections.append(f'<h2>{esc(t[label])}</h2><ul>' + "".join(f"<li>{esc(p)}</li>" for p in report[key]) + "</ul>")
+        if report.get("glossario"):
+            sections.append(f'<h2>{esc(t["glossary"])}</h2><dl class="gl">' + "".join(
+                f"<dt>{esc(g['termo'])}</dt><dd>{esc(g['definicao'])}</dd>" for g in report["glossario"]) + "</dl>")
+        if lay["show"]["metadata"]:
+            sections.append(meta_table())
+        if lay["show"]["transcript"] and doc.get("segments"):
+            sections.append(transcript_table())
+    else:
+        # Sem relatório da IA (resumo desligado ou falhou): ficha técnica, resumo em texto, transcrição e galeria.
+        if lay["show"]["metadata"]:
+            sections.append(meta_table())
+        if lay["show"]["summary"] and doc.get("summary"):
+            sections.append(md_to_html(doc["summary"]))  # os "##" do resumo viram os títulos de seção
+        if lay["show"]["transcript"] and doc.get("segments"):
+            sections.append(transcript_table())
+        if lay["show"]["frames"] and doc.get("frames"):
+            sections.append(f'<h2>{esc(t["frames"])}</h2><div class="frames">' + "".join(
+                f'<figure><img src="{f["src"]}" alt=""><figcaption>{fmt_time(f["t"])}</figcaption></figure>' for f in doc["frames"]) + "</div>")
 
     foot = ""
     if not for_pdf:
@@ -255,12 +316,61 @@ def frames_for_doc(vdir: Path, frames: list[dict]) -> list[dict]:
     return out
 
 
+def _thumb(p: Path) -> list[int] | None:
+    try:
+        from PIL import Image
+        with Image.open(p) as im:
+            return list(im.convert("L").resize((32, 18)).getdata())
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def distinct_frames(vdir: Path, frames: list[dict], threshold: float = 6.0) -> list[dict]:
+    """Descarta quadros quase iguais ao anterior (mesma tela/slide), para não repetir imagem no documento."""
+    kept, last = [], None
+    for f in frames:
+        th = _thumb(vdir / f["file"])
+        if th is None:
+            continue
+        if last is not None and sum(abs(a - b) for a, b in zip(th, last)) / len(th) < threshold:
+            continue
+        kept.append(f)
+        last = th
+    return kept
+
+
+def attach_frames(vdir: Path, report: dict, frames: list[dict], max_total: int = 40) -> None:
+    """Escolhe, para cada seção, os prints do trecho em que ela é explicada (guarda em sec['_imgs'])."""
+    pool = distinct_frames(vdir, frames)
+    used = 0
+    for sec in report.get("secoes", []):
+        sec["_imgs"] = []
+        span = sec["fim"] - sec["inicio"]
+        want = 1 + (span >= 600) + (span >= 1500)
+        cand = [f for f in pool if sec["inicio"] <= f["t"] < sec["fim"]]
+        if not cand or used >= max_total:
+            continue
+        picks = []
+        for j in range(min(want, len(cand))):
+            pos = int((j + 0.35) * len(cand) / min(want, len(cand)))
+            picks.append(cand[min(pos, len(cand) - 1)])
+        for f in dict((f["file"], f) for f in picks).values():
+            p = vdir / f["file"]
+            if p.is_file() and used < max_total:
+                sec["_imgs"].append({"t": f["t"], "src": _data_uri(p, "image/jpeg")})
+                used += 1
+
+
 def build_documents(vdir: Path, name: str, meta: dict, language: str, segments: list[dict],
-                    frames: list[dict], summary: str, warnings: list[str], b: dict | None = None) -> list[str]:
+                    frames: list[dict], summary: str, warnings: list[str], b: dict | None = None,
+                    report: dict | None = None) -> list[str]:
     """Escreve documento.html e documento.pdf. Devolve avisos (por exemplo, se o PDF falhar)."""
     b = b or brandmod.load()
+    if report:
+        attach_frames(vdir, report, frames)
     doc = {"name": name, "meta": meta, "language": language, "segments": segments, "summary": summary,
-           "warnings": warnings, "frames": frames_for_doc(vdir, frames), "generated": datetime.now()}
+           "warnings": warnings, "frames": [] if report else frames_for_doc(vdir, frames),
+           "report": report, "generated": datetime.now()}
     (vdir / "documento.html").write_text(build_html(doc, b, for_pdf=False), encoding="utf-8")
     try:
         import weasyprint
@@ -283,8 +393,10 @@ def rebuild_for_video(video_id: str, b: dict | None = None) -> list[str]:
     meta = json.loads((vdir / "meta.json").read_text(encoding="utf-8"))
     tj = json.loads((vdir / "transcript.json").read_text(encoding="utf-8")) if (vdir / "transcript.json").exists() else {}
     frames = json.loads((vdir / "frames.json").read_text(encoding="utf-8")) if (vdir / "frames.json").exists() else []
+    rp = vdir / "report.json"
+    report = json.loads(rp.read_text(encoding="utf-8")) if rp.exists() else None
     return build_documents(vdir, row["name"], meta, row["language"], tj.get("segments", []), frames,
-                           row["summary"], [row["warning"]] if row["warning"] else [], b)
+                           row["summary"], [row["warning"]] if row["warning"] else [], b, report=report)
 
 
 # ---------------------------------------------------------------- prévia
@@ -300,24 +412,44 @@ def _sample_frame(c: dict, n: int) -> str:
 def preview_html(b: dict) -> str:
     lang = b["writing"]["language"]
     pt = lang == "pt-BR"
-    segs = [
-        (0, "Bom dia, pessoal. Vamos começar pela migração do sistema legado." if pt else "Good morning, everyone. Let's start with the legacy migration."),
-        (24, "O prazo previsto para a primeira etapa é o fim do mês." if pt else "The expected deadline for the first stage is the end of the month."),
-        (61, "Precisamos validar os dados de contratos antes da virada." if pt else "We need to validate the contract data before cutover."),
-        (118, "Fica combinado: o time de dados envia o relatório na sexta." if pt else "Agreed: the data team sends the report on Friday."),
-    ]
-    summary = ("## Resumo\nReunião de alinhamento sobre a migração do sistema legado, com definição de prazos e responsáveis.\n\n"
-               "## Tópicos\n- [00:00:00] Abertura e contexto da migração\n- [00:01:01] Validação dos dados de contratos\n\n"
-               "## Decisões e pendências\n- Relatório do time de dados na sexta-feira.") if pt else (
-               "## Summary\nAlignment meeting about the legacy system migration, with deadlines and owners defined.\n\n"
-               "## Topics\n- [00:00:00] Opening and migration context\n- [00:01:01] Contract data validation\n\n"
-               "## Decisions and open items\n- Data team report on Friday.")
-    doc = {"name": "Reunião de alinhamento.mp4" if pt else "Alignment meeting.mp4",
+    fr = lambda n, t: {"t": t, "src": _sample_frame(b["colors"], n)}  # noqa: E731
+    if pt:
+        rep = {"tipo": "treinamento", "titulo": "Como usar o novo sistema de contratos",
+               "contexto": "Treinamento sobre a nova ferramenta. Este documento ensina os usuários da empresa, como no manual que já fizemos.",
+               "resumo": "O consultor apresentou o novo sistema de contratos, mostrou o cadastro e a consulta de contratos e explicou as regras de aprovação.",
+               "pontos_chave": ["Todo contrato novo nasce como rascunho e só vale depois da aprovação.",
+                                "A busca aceita número, cliente ou período.", "Alterações ficam registradas no histórico."],
+               "secoes": [{"titulo": "Cadastro de contratos", "inicio": 60, "fim": 600,
+                           "pontos": ["O botão Novo contrato abre o formulário com os campos obrigatórios marcados com asterisco.",
+                                      "Os anexos aceitam PDF de até 10 MB."],
+                           "passos": ["Clique em Novo contrato.", "Preencha cliente, valor e vigência.", "Anexe o PDF e clique em Salvar rascunho."],
+                           "_imgs": [fr(0, 95)]},
+                          {"titulo": "Aprovação e histórico", "inicio": 600, "fim": 1500,
+                           "pontos": ["O gestor recebe um aviso e aprova ou devolve com comentário.", "Cada mudança aparece na aba Histórico."],
+                           "passos": [], "_imgs": [fr(1, 640)]}],
+               "decisoes": ["Usar o novo sistema a partir do mês que vem."], "acoes": ["Time de dados envia o relatório na sexta."],
+               "glossario": [{"termo": "Rascunho", "definicao": "Contrato salvo que ainda não foi aprovado."}]}
+        name = "Treinamento do sistema de contratos.mp4"
+    else:
+        rep = {"tipo": "treinamento", "titulo": "How to use the new contracts system",
+               "contexto": "Training on the new tool. This document teaches the company's users, like the manual we already made.",
+               "resumo": "The consultant presented the new contracts system, showed how to register and search contracts and explained approval rules.",
+               "pontos_chave": ["Every new contract starts as a draft and is valid only after approval.",
+                                "Search accepts number, customer or period.", "Changes are logged in the history."],
+               "secoes": [{"titulo": "Registering contracts", "inicio": 60, "fim": 600,
+                           "pontos": ["The New contract button opens the form with required fields marked with an asterisk.",
+                                      "Attachments accept PDFs up to 10 MB."],
+                           "passos": ["Click New contract.", "Fill in customer, amount and term.", "Attach the PDF and click Save draft."],
+                           "_imgs": [fr(0, 95)]},
+                          {"titulo": "Approval and history", "inicio": 600, "fim": 1500,
+                           "pontos": ["The manager gets a notice and approves or returns it with a comment.", "Each change shows in the History tab."],
+                           "passos": [], "_imgs": [fr(1, 640)]}],
+               "decisoes": ["Use the new system starting next month."], "acoes": ["Data team sends the report on Friday."],
+               "glossario": [{"termo": "Draft", "definicao": "A saved contract that is not yet approved."}]}
+        name = "Contracts system training.mp4"
+    doc = {"name": name,
            "meta": {"duration": 4350, "container": "MP4", "width": 1920, "height": 1080, "fps": 30, "has_video": True,
                     "creation_time": ""},
-           "language": "pt" if pt else "en", "segments": [{"start": s, "end": s + 5, "text": x} for s, x in segs],
-           "summary": summary, "warnings": [],
-           "frames": [{"t": 0, "src": _sample_frame(b["colors"], 0)}, {"t": 60, "src": _sample_frame(b["colors"], 1)},
-                      {"t": 120, "src": _sample_frame(b["colors"], 2)}],
-           "generated": datetime.now()}
+           "language": "pt" if pt else "en", "segments": [], "summary": "", "warnings": [], "frames": [],
+           "report": rep, "generated": datetime.now()}
     return build_html(doc, b, for_pdf=False, preview=True)

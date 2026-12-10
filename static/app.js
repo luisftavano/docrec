@@ -50,8 +50,8 @@
   }
 
   // ------------------------------------------------------------ opções
-  const OPT_IDS = { transcribe: 'o-transcribe', language: 'o-language', whisper_model: 'o-model', frames: 'o-frames', frames_max: 'o-frames-max', compress: 'o-compress', compress_height: 'o-height', delete_original: 'o-delete', summary: 'o-summary', analyze_frames: 'o-analyze' };
-  const DEFAULTS = { transcribe: true, language: 'auto', whisper_model: '', frames: true, frames_max: 40, compress: false, compress_height: '720', delete_original: false, summary: false, analyze_frames: false };
+  const OPT_IDS = { transcribe: 'o-transcribe', language: 'o-language', whisper_model: 'o-model', frames: 'o-frames', frames_max: 'o-frames-max', compress: 'o-compress', compress_height: 'o-height', delete_original: 'o-delete', summary: 'o-summary', doc_type: 'o-doctype', context: 'o-context' };
+  const DEFAULTS = { transcribe: true, language: 'auto', whisper_model: '', frames: true, frames_max: 60, compress: false, compress_height: '720', delete_original: false, summary: true, doc_type: 'geral', context: '' };
 
   function readOptions() {
     const o = {};
@@ -71,7 +71,7 @@
       if (el.type === 'checkbox') el.checked = !!o[k]; else el.value = o[k];
     }
   }
-  function saveOptions() { try { localStorage.setItem('docrec-options', JSON.stringify(readOptions())); } catch { /* ignora */ } }
+  function saveOptions() { try { const o = readOptions(); delete o.context; localStorage.setItem('docrec-options', JSON.stringify(o)); } catch { /* ignora */ } }
 
   function applyConfig() {
     const banners = [];
@@ -82,9 +82,9 @@
     $('#model-wrap').hidden = cfg.transcribe.provider !== 'local';
     $('#o-transcribe').disabled = !cfg.transcribe.ok;
     if (!cfg.transcribe.ok) $('#o-transcribe').checked = false;
-    for (const id of ['o-summary', 'o-analyze']) $('#' + id).disabled = !cfg.summary;
-    if (!cfg.summary) { $('#o-summary').checked = false; $('#o-analyze').checked = false; }
-    $('#summary-hint').textContent = cfg.summary ? 'Usa a sua chave da Anthropic; gasta tokens só nesta etapa.' : 'Desativado: defina ANTHROPIC_API_KEY no servidor.';
+    $('#o-summary').disabled = !cfg.summary;
+    if (!cfg.summary) $('#o-summary').checked = false;
+    $('#summary-hint').textContent = cfg.summary ? `IA: ${cfg.summary_by}. Lê a transcrição e escreve o documento; usa limite/tokens só nesta etapa.` : 'Desativado: configure uma IA de texto no servidor (veja o README).';
   }
 
   // ------------------------------------------------------------ upload
@@ -234,6 +234,7 @@
       <div class="actions">
         ${d.status === 'done' || d.status === 'error' ? '<button class="btn" data-act="retry" title="Usa as opções que estão na tela principal">Reprocessar com as opções da tela</button>' : ''}
         ${d.docs && d.docs.pdf ? `<a class="btn primary" href="/files/${d.id}/documento.pdf" target="_blank" rel="noopener">Abrir o PDF</a>` : ''}
+        ${d.status === 'done' && d.segments && d.segments.length ? '<button class="btn primary" data-act="resum" title="Usa o tipo e o contexto que estão na tela principal; não transcreve de novo">Refazer só o resumo</button>' : ''}
         ${d.status === 'done' ? `<button class="btn" data-act="rebuild" title="Aplica o estilo salvo, sem gastar tokens">Refazer o documento com o estilo atual</button>` : ''}
         ${d.status === 'done' ? `<a class="btn" href="/api/videos/${d.id}/export.zip">Baixar documentação (.zip)</a>` : ''}
         <button class="btn danger" data-act="delete" ${d.status === 'processing' ? 'disabled' : ''}>Apagar</button>
@@ -245,7 +246,7 @@
     const d = detail; const box = $('#m-content'); if (!box) return;
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
     if (tab === 'resumo') {
-      box.innerHTML = d.summary ? `<div class="md">${md(d.summary)}</div>` : '<p class="muted">Sem resumo. Ative “Gerar resumo e tópicos” nas opções e reprocese. A transcrição e o documento continuam disponíveis.</p>';
+      box.innerHTML = d.summary ? `<div class="md">${md(d.summary)}</div>` : '<p class="muted">Sem resumo. Marque “Montar o documento com resumo…” nas opções e use “Refazer só o resumo”.</p>';
     } else if (tab === 'transcricao') {
       if (!d.segments.length) { box.innerHTML = '<p class="muted">Sem transcrição para este arquivo.</p>'; return; }
       box.innerHTML = `<input class="find" id="find" type="search" placeholder="Procurar nesta transcrição…"><div id="segs"></div>`;
@@ -280,6 +281,14 @@
     if (t.dataset.retryUp !== undefined) { const u = uploads[Number(t.dataset.retryUp)]; if (u) { u.status = 'wait'; renderUploads(); if (!uploading) runUploads(); } return; }
     if (t.dataset.act === 'retry') {
       try { await api(`/api/videos/${openId}/retry`, { method: 'POST', json: { options: readOptions() } }); await loadDetail(true); refresh(); } catch (err) { alert(err.message); }
+    }
+    if (t.dataset.act === 'resum') {
+      try {
+        const o = readOptions();
+        await api(`/api/videos/${openId}/retry`, { method: 'POST', json: { options: { summary: true, doc_type: o.doc_type, context: o.context, reuse_transcript: true } } });
+        await loadDetail(true); refresh();
+      } catch (err) { alert(err.message); }
+      return;
     }
     if (t.dataset.act === 'rebuild') {
       t.disabled = true; t.textContent = 'Refazendo…';

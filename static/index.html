@@ -50,6 +50,20 @@
 
     <details class="opts" open>
       <summary>Opções do que fazer com cada vídeo</summary>
+      <div class="doc-box">
+        <label>Que tipo de vídeo é?
+          <select id="o-doctype">
+            <option value="geral">Geral</option>
+            <option value="aula">Aula (explicações de um professor)</option>
+            <option value="reuniao">Reunião (decisões e ações)</option>
+            <option value="treinamento">Treinamento ou demonstração de ferramenta (ensinar usuários)</option>
+          </select>
+        </label>
+        <label>Contexto e objetivo do documento
+          <textarea id="o-context" rows="3" maxlength="2000" placeholder="Ex.: Reunião com um consultor apresentando a nova ferramenta. O documento vai ensinar os usuários da empresa a usar a ferramenta, como um manual."></textarea>
+        </label>
+        <p class="hint">Vale para todos os vídeos que você enviar agora. Quanto mais claro o objetivo, melhor o documento.</p>
+      </div>
       <div class="grid">
         <fieldset>
           <legend>Transcrição</legend>
@@ -96,9 +110,8 @@
           <label class="chk"><input type="checkbox" id="o-delete"> Apagar o original depois (economiza disco)</label>
         </fieldset>
         <fieldset>
-          <legend>Resumo com IA (Claude)</legend>
-          <label class="chk"><input type="checkbox" id="o-summary"> Gerar resumo e tópicos</label>
-          <label class="chk"><input type="checkbox" id="o-analyze"> Também olhar até 6 quadros</label>
+          <legend>Resumo e pontos-chave (IA)</legend>
+          <label class="chk"><input type="checkbox" id="o-summary"> Montar o documento com resumo, pontos-chave e prints</label>
           <p class="hint" id="summary-hint"></p>
         </fieldset>
       </div>
@@ -179,7 +192,7 @@
           <label class="chk"><input type="checkbox" data-show="metadata"> Ficha técnica</label>
           <label class="chk"><input type="checkbox" data-show="summary"> Resumo</label>
           <label class="chk"><input type="checkbox" data-show="transcript"> Transcrição</label>
-          <label class="chk"><input type="checkbox" data-show="frames"> Quadros</label>
+          <label class="chk"><input type="checkbox" data-show="frames"> Prints dentro das seções</label>
         </div>
       </fieldset>
 

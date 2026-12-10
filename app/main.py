@@ -26,6 +26,8 @@ from . import config, db, doczin, pipeline, render, summarize, transcribe
 
 log = logging.getLogger("docrec")
 logging.basicConfig(level=logging.INFO)
+for _noisy in ("weasyprint", "weasyprint.progress", "httpx", "fontTools"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 _stop = threading.Event()
@@ -93,7 +95,7 @@ def healthz():
 def get_config():
     tr = transcribe.available()
     free = shutil.disk_usage(config.DATA_DIR).free
-    return {"transcribe": tr, "summary": summarize.available(), "chunk_size": config.CHUNK_SIZE,
+    return {"transcribe": tr, "summary": summarize.available(), "summary_by": summarize.describe(), "chunk_size": config.CHUNK_SIZE,
             "free_bytes": free, "protected": bool(config.APP_PASSWORD),
             "whisper_model": config.WHISPER_MODEL}
 
@@ -101,17 +103,19 @@ def get_config():
 # ---------------------------------------------------------------- upload em pedaços
 
 DEFAULT_OPTIONS = {"transcribe": True, "language": "auto", "whisper_model": "", "frames": True,
-                   "frames_max": 40, "compress": False, "compress_height": 720, "summary": False,
-                   "analyze_frames": False, "delete_original": False}
+                   "frames_max": 60, "compress": False, "compress_height": 720, "summary": True,
+                   "delete_original": False, "context": "", "doc_type": "geral", "reuse_transcript": False}
 
 
 def _clean_options(raw: dict) -> dict:
     o = {**DEFAULT_OPTIONS, **{k: v for k, v in (raw or {}).items() if k in DEFAULT_OPTIONS}}
-    for k in ("transcribe", "frames", "compress", "summary", "analyze_frames", "delete_original"):
+    for k in ("transcribe", "frames", "compress", "summary", "delete_original", "reuse_transcript"):
         o[k] = bool(o[k])
     o["language"] = o["language"] if re.fullmatch(r"auto|[a-z]{2,3}", str(o["language"])) else "auto"
     o["whisper_model"] = o["whisper_model"] if o["whisper_model"] in ("", "tiny", "base", "small", "medium") else ""
-    o["frames_max"] = max(1, min(int(o["frames_max"] or 40), 200))
+    o["frames_max"] = max(1, min(int(o["frames_max"] or 60), 200))
+    o["context"] = str(o["context"] or "")[:2000]
+    o["doc_type"] = o["doc_type"] if o["doc_type"] in ("geral", "aula", "reuniao", "treinamento") else "geral"
     o["compress_height"] = int(o["compress_height"]) if int(o["compress_height"] or 0) in (0, 480, 720, 1080) else 720
     return o
 
