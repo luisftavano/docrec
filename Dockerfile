@@ -20,7 +20,6 @@ COPY app ./app
 COPY static ./static
 
 ENV DATA_DIR=/data PYTHONUNBUFFERED=1
-VOLUME ["/data"]
 EXPOSE 8000
 
 # Um único processo: a fila de processamento roda dentro dele.
