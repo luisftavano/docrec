@@ -222,7 +222,7 @@
     const player = d.playable ? (d.is_audio_only
       ? `<audio id="player" controls preload="metadata" src="/files/${d.id}/${d.playable}"></audio>`
       : `<video id="player" controls preload="metadata" src="/files/${d.id}/${d.playable}"></video>`)
-      : (d.status === 'done' ? '<p class="muted">Este formato não toca no navegador. Marque “Converter para mp4” e reprocese, ou baixe o original na aba Arquivos.</p>' : '');
+      : (d.status === 'done' ? (d.original ? '<p class="muted">Este formato não toca no navegador. Marque “Converter para mp4” e reprocese, ou baixe o original na aba Arquivos.</p>' : '<p class="muted">O vídeo original foi apagado. A transcrição, os quadros e o documento continuam aqui.</p>') : '');
     const state = d.status === 'error' ? `<div class="err-row"><img src="${dzUrl('sad', 56)}" width="56" height="56" alt=""><p class="err"><b>Erro:</b> ${esc(d.error)}</p></div>`
       : (d.status === 'processing' || d.status === 'queued') ? `<p class="muted">${esc(d.step || 'Na fila')} · ${Math.round(d.progress * 100)}%</p><div class="bar"><i style="width:${Math.round(d.progress * 100)}%"></i></div>` : '';
     const warn = d.warning ? `<p class="warn">${esc(d.warning)}</p>` : '';
@@ -233,11 +233,12 @@
       ${state}${warn}${player}
       ${d.status === 'done' ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div><div id="m-content"></div>` : ''}
       <div class="actions">
-        ${d.status === 'done' || d.status === 'error' ? '<button class="btn" data-act="retry" title="Usa as opções que estão na tela principal">Reprocessar com as opções da tela</button>' : ''}
+        ${(d.status === 'done' || d.status === 'error') && d.original ? '<button class="btn" data-act="retry" title="Usa as opções que estão na tela principal">Reprocessar com as opções da tela</button>' : ''}
         ${d.docs && d.docs.pdf ? `<a class="btn primary" href="/files/${d.id}/documento.pdf" target="_blank" rel="noopener">Abrir o PDF</a>` : ''}
         ${d.status === 'done' && d.segments && d.segments.length ? '<button class="btn primary" data-act="resum" title="Usa o tipo e o contexto que estão na tela principal; não transcreve de novo">Refazer só o resumo</button>' : ''}
         ${d.status === 'done' ? `<button class="btn" data-act="rebuild" title="Aplica o estilo salvo, sem gastar tokens">Refazer o documento com o estilo atual</button>` : ''}
         ${d.status === 'done' ? `<a class="btn" href="/api/videos/${d.id}/export.zip">Baixar documentação (.zip)</a>` : ''}
+        ${d.status === 'done' && d.can_drop_original ? `<button class="btn" data-act="drop-original" title="Libera espaço no servidor. O resumo, a transcrição, os quadros e o documento continuam, e dá para refazer o resumo depois.">Apagar só o vídeo original (${fmtBytes(d.size)})</button>` : ''}
         <button class="btn danger" data-act="delete" ${d.status === 'processing' ? 'disabled' : ''}>Apagar</button>
       </div>`;
     if (d.status === 'done') renderTab();
@@ -289,6 +290,11 @@
         await api(`/api/videos/${openId}/retry`, { method: 'POST', json: { options: { summary: true, doc_type: o.doc_type, context: o.context, reuse_transcript: true } } });
         await loadDetail(true); refresh();
       } catch (err) { alert(err.message); }
+      return;
+    }
+    if (t.dataset.act === 'drop-original') {
+      if (!confirm('Apagar o vídeo original deste item? O resumo, a transcrição, os quadros e o documento continuam, e dá para refazer o resumo depois. Não dá para desfazer.')) return;
+      try { await api(`/api/videos/${openId}/original`, { method: 'DELETE' }); await loadDetail(true); refresh(); } catch (err) { alert(err.message); }
       return;
     }
     if (t.dataset.act === 'rebuild') {

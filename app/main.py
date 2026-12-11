@@ -319,6 +319,8 @@ def video_detail(vid: str):
         playable = "compressed.mp4"
     elif original and original.suffix.lower() in config.BROWSER_PLAYABLE:
         playable = original.name
+    elif original is None and (vdir / "audio.mp3").exists():
+        playable = "audio.mp3"  # original apagado e sem mp4: ainda dá para ouvir e pular pelos horários
     segments, frames = [], []
     if (vdir / "transcript.json").exists():
         segments = json.loads((vdir / "transcript.json").read_text(encoding="utf-8")).get("segments", [])
@@ -329,7 +331,8 @@ def video_detail(vid: str):
             "original": original.name if original else None,
             "docs": {"pdf": (vdir / "documento.pdf").exists(), "html": (vdir / "documento.html").exists()},
             "compressed": compressed.name if compressed.exists() else None,
-            "is_audio_only": not json.loads(r["meta"]).get("has_video", True)}
+            "can_drop_original": bool(original) and pipeline.can_drop_original(vdir),
+            "is_audio_only": playable == "audio.mp3" or not json.loads(r["meta"]).get("has_video", True)}
 
 
 @app.post("/api/videos/{vid}/retry")
@@ -339,11 +342,31 @@ def retry(vid: str, body: dict | None = None):
         raise HTTPException(404, "Vídeo não encontrado.")
     if r["status"] in ("uploading", "processing", "queued"):
         raise HTTPException(409, "Este vídeo ainda está em andamento.")
-    if pipeline.original_file(vid) is None:
-        raise HTTPException(409, "O arquivo original foi apagado e não dá para reprocessar.")
     opts = _clean_options({**json.loads(r["options"]), **((body or {}).get("options") or {})})
+    vdir = pipeline.video_dir(vid)
+    if pipeline.original_file(vid) is None and not (
+            opts.get("reuse_transcript") and (vdir / "transcript.json").exists() and (vdir / "meta.json").exists()):
+        raise HTTPException(409, "O arquivo original foi apagado. Dá para refazer só o resumo, mas não reprocessar tudo.")
     db.update(vid, status="queued", step="Na fila", progress=0, error="", options=json.dumps(opts))
     return {"ok": True}
+
+
+@app.delete("/api/videos/{vid}/original")
+def delete_original(vid: str):
+    """Apaga só o vídeo original, mantendo áudio, transcrição, quadros e documentos."""
+    r = db.one("SELECT status FROM videos WHERE id=?", (vid,))
+    if not r:
+        raise HTTPException(404, "Vídeo não encontrado.")
+    if r["status"] != "done":
+        raise HTTPException(409, "Só dá para apagar o original de um vídeo que já terminou.")
+    src = pipeline.original_file(vid)
+    if src is None:
+        return {"ok": True, "freed": 0}
+    if not pipeline.can_drop_original(pipeline.video_dir(vid)):
+        raise HTTPException(409, "Este vídeo não tem transcrição nem mp4 guardados; sem o original não daria para refazer nada.")
+    freed = src.stat().st_size
+    src.unlink(missing_ok=True)
+    return {"ok": True, "freed": freed}
 
 
 @app.delete("/api/videos/{vid}")

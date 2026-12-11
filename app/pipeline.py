@@ -20,6 +20,11 @@ def video_dir(video_id: str) -> Path:
     return config.VIDEOS_DIR / video_id
 
 
+def can_drop_original(vdir: Path) -> bool:
+    """O original pode sair quando o que dá para refazer sem ele já está guardado."""
+    return (vdir / "meta.json").exists() and ((vdir / "transcript.json").exists() or (vdir / "compressed.mp4").exists())
+
+
 def original_file(video_id: str) -> Path | None:
     for p in video_dir(video_id).glob("original*"):
         return p
@@ -71,11 +76,11 @@ def _process(video_id: str, row) -> None:
         db.update(video_id, options=json.dumps(opts))
     vdir = video_dir(video_id)
     src = original_file(video_id)
-    if src is None:
-        raise MediaError("O arquivo original não está mais no servidor.")
-
     # Reprocessar: apaga só o que foi gerado antes, nunca o original.
     reuse = reuse and (vdir / "transcript.json").exists()
+    if src is None and not (reuse and (vdir / "meta.json").exists()):
+        raise MediaError("O arquivo original não está mais no servidor. Dá para refazer só o resumo, "
+                         "mas não para transcrever de novo.")
     previous_report = None  # se a IA falhar ao refazer, o resumo que já existia não se perde
     if reuse and (vdir / "report.json").exists():
         try:
@@ -90,8 +95,11 @@ def _process(video_id: str, row) -> None:
         shutil.rmtree(vdir / "frames", ignore_errors=True)
     db.update(video_id, error="", warning="", summary="", language="", progress=0, step="Lendo o arquivo")
 
-    meta = probe(src)
-    (vdir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    if src is not None:
+        meta = probe(src)
+        (vdir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    else:  # original já apagado: refazer o resumo usa o que foi guardado da primeira vez
+        meta = json.loads((vdir / "meta.json").read_text(encoding="utf-8"))
     db.update(video_id, meta=meta)
     duration = meta["duration"]
     warnings: list[str] = []
@@ -203,7 +211,9 @@ def _process(video_id: str, row) -> None:
     db.index_for_search(video_id, row["name"], summary + "\n" + " ".join(s["text"] for s in segments))
     prog.finish_step()
 
-    if opts.get("delete_original") and (vdir / "compressed.mp4").exists():
+    # O áudio, a transcrição e os quadros ficam guardados, então o original não é mais preciso
+    # para refazer o resumo ou o documento.
+    if opts.get("delete_original") and src is not None and can_drop_original(vdir):
         src.unlink(missing_ok=True)
 
     db.update(video_id, status="done", step="", progress=1.0, language=language, summary=summary,
