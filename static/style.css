@@ -310,9 +310,10 @@ label.btn { display: inline-flex; }
 h1, h2, h3, .page-title, .m-title, .label, legend { font-family: var(--head); }
 .top { background: var(--bg); backdrop-filter: none; border-bottom: 2px solid var(--ink); }
 .brand { gap: 12px; }
-/* topo de ponta a ponta: logo do DocRec no extremo esquerdo, Libercon no extremo direito */
+/* topo de ponta a ponta: DocRec e Libercon juntos no extremo esquerdo, depois o menu */
 .top-in { padding: 0 28px; }
-.client { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.client { display: flex; align-items: center; gap: 12px; margin-left: -12px; }
+.client + .nav { margin-left: 8px; }
 .client::before { content: ""; width: 2px; height: 28px; background: var(--ink); }
 .client img { display: block; height: 22px; width: auto; }
 .nav a { color: var(--ink); border: 2px solid transparent; border-radius: var(--r); font-weight: 600; }
