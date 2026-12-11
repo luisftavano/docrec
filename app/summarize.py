@@ -6,6 +6,7 @@ A transcrição é lida por partes (anotações) e depois condensada num relató
 Os prints do vídeo são encaixados em cada seção pelo render, usando o horário de início/fim.
 """
 import json
+import logging
 import re
 import time
 
@@ -13,6 +14,8 @@ import httpx
 
 from . import config
 from .media import fmt_time
+
+log = logging.getLogger("docrec.summarize")
 
 LANGS = {"pt-BR": "português do Brasil", "en": "inglês", "es": "espanhol"}
 TONES = {"formal": "tom formal e técnico", "neutro": "tom neutro e claro",
@@ -33,6 +36,13 @@ DOC_TYPES = {
 }
 LONG_LIMIT = {"anthropic": 90_000, "openai": 14_000}
 CHUNK_CHARS = {"anthropic": 40_000, "openai": 9_000}
+# Tamanho máximo das anotações no passo final. Na Groq grátis o limite por minuto conta
+# entrada + max_tokens, então o pedido final precisa caber em ~10 mil tokens.
+FINAL_CHARS = {"anthropic": 60_000, "openai": 16_000}
+FINAL_TOKENS = {"anthropic": 5000, "openai": 3500}
+# Se o modelo padrão da Groq for desligado, tenta este.
+GROQ_FALLBACK_MODEL = "openai/gpt-oss-120b"
+_model_override: str | None = None
 
 
 class LLMError(Exception):
@@ -83,13 +93,24 @@ def _ask_anthropic(prompt: str, max_tokens: int) -> str:
     return "".join(b.text for b in msg.content if b.type == "text").strip()
 
 
+def _model_gone(r) -> bool:
+    if r.status_code not in (400, 404):
+        return False
+    t = r.text.lower()
+    return "model" in t and any(w in t for w in ("decommission", "not found", "does not exist", "not_found", "deprecat"))
+
+
 def _ask_openai(prompt: str, max_tokens: int) -> str:
+    global _model_override
     base, key, model = _openai_settings()
-    body = {"model": model, "temperature": 0.2, "max_tokens": max_tokens,
-            "response_format": {"type": "json_object"},
-            "messages": [{"role": "user", "content": prompt}]}
+    model = _model_override or model
     last = ""
     for attempt in range(8):
+        body = {"model": model, "temperature": 0.2, "max_tokens": max_tokens,
+                "response_format": {"type": "json_object"},
+                "messages": [{"role": "user", "content": prompt}]}
+        if model.startswith("openai/gpt-oss"):
+            body["reasoning_effort"] = "low"
         try:
             r = httpx.post(f"{base}/chat/completions", json=body, timeout=300.0,
                            headers={"Authorization": f"Bearer {key}"})
@@ -104,6 +125,10 @@ def _ask_openai(prompt: str, max_tokens: int) -> str:
             except ValueError:
                 wait = 0
             time.sleep(min(max(wait, 4 * (attempt + 1)), 65))
+            continue
+        if _model_gone(r) and "groq.com" in base and model != GROQ_FALLBACK_MODEL and not config.LLM_MODEL:
+            log.warning("modelo %s indisponível na Groq; usando %s", model, GROQ_FALLBACK_MODEL)
+            model = _model_override = GROQ_FALLBACK_MODEL
             continue
         if r.status_code >= 400:
             raise LLMError(f"A API de texto recusou o pedido ({r.status_code}): {r.text[:200]}")
@@ -271,6 +296,24 @@ def _chunks(lines: list[str], limit: int) -> list[str]:
     return out
 
 
+def _notes_material(notes: dict, per_topic: int | None) -> str:
+    compact = []
+    for t in notes["topicos"]:
+        pts = t["pontos"] if per_topic is None else t["pontos"][:per_topic]
+        compact.append(f"[{fmt_time(to_seconds(t.get('inicio')) or 0)}] {t['titulo']}" +
+                       "".join(f"\n  - {p}" for p in pts) +
+                       ("\n  Passos: " + " | ".join(t["passos"]) if t["passos"] and per_topic is None else ""))
+    extra = ""
+    n = 40 if per_topic is None else 15
+    if notes["decisoes"]:
+        extra += "\nDecisões citadas:\n" + "\n".join(f"- {x}" for x in notes["decisoes"][:n])
+    if notes["acoes"]:
+        extra += "\nAções citadas:\n" + "\n".join(f"- {x}" for x in notes["acoes"][:n])
+    if notes["termos"]:
+        extra += "\nTermos citados:\n" + "\n".join(f"- {t['termo']}: {t['definicao']}" for t in notes["termos"][:n])
+    return "\n\n".join(compact) + extra
+
+
 def generate(name: str, duration: float, segments: list[dict], context: str = "", doc_type: str = "geral",
              writing: dict | None = None, on_progress=None) -> dict:
     """Devolve o relatório estruturado. Levanta LLMError se a IA falhar."""
@@ -299,25 +342,21 @@ def generate(name: str, duration: float, segments: list[dict], context: str = ""
             notes["termos"] += _terms(got.get("termos"))
             if on_progress:
                 on_progress(i / (len(parts) + 1))
-        compact = []
-        for t in notes["topicos"]:
-            compact.append(f"[{fmt_time(to_seconds(t.get('inicio')) or 0)}] {t['titulo']}\n" +
-                           "\n".join(f"  - {p}" for p in t["pontos"]) +
-                           ("\n  Passos: " + " | ".join(t["passos"]) if t["passos"] else ""))
-        extra = ""
-        if notes["decisoes"]:
-            extra += "\nDecisões citadas:\n" + "\n".join(f"- {x}" for x in notes["decisoes"][:40])
-        if notes["acoes"]:
-            extra += "\nAções citadas:\n" + "\n".join(f"- {x}" for x in notes["acoes"][:40])
-        if notes["termos"]:
-            extra += "\nTermos citados:\n" + "\n".join(f"- {t['termo']}: {t['definicao']}" for t in notes["termos"][:60])
-        material = "\n\n".join(compact) + extra
+        limit = FINAL_CHARS[prov]
+        material = ""
+        # Encaixa as anotações no limite sem cortar o fim do vídeo: reduz os pontos por tópico.
+        for per_topic in (None, 3, 2, 1, 0):
+            material = _notes_material(notes, per_topic)
+            if len(material) <= limit:
+                break
+        material = material[:limit]
         try:
-            raw = _ask_json(_final_prompt(material=material[:60_000], from_notes=True, **report_kwargs), 5000)
+            raw = _ask_json(_final_prompt(material=material, from_notes=True, **report_kwargs), FINAL_TOKENS[prov])
             rep = normalize(raw, duration, name)
             if not rep["secoes"]:
                 raise LLMError("sem seções")
-        except LLMError:
+        except LLMError as e:
+            log.warning("passo final do resumo falhou (%s); usando as anotações", e)
             rep = _from_notes(notes, duration, name)
     if not rep["secoes"] and not rep["resumo"]:
         raise LLMError("A IA não identificou conteúdo para documentar.")
