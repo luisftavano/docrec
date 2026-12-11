@@ -31,8 +31,8 @@
 
   <section class="hero">
     <div>
-      <p class="eyebrow">Olá! Eu sou o Doczin.</p>
-      <h1>Transforme gravações em documentos passo a passo</h1>
+     
+      <h1>Transforme suas gravações em documentos passo a passo</h1>
       <p class="lead">Envie o vídeo de um treinamento ou reunião. Eu transcrevo a fala, escrevo o documento e coloco o print da tela em cada passo.</p>
     </div>
     <img id="hero-img" src="/doczin.svg?state=happy&color=4f46e5&size=112" width="112" height="112" alt="">
@@ -42,7 +42,7 @@
     <div class="card-head"><span class="step-n">1</span><h2 id="enviar">Envie a gravação</h2></div>
 
     <div class="field">
-      <span class="label">Que tipo de gravação é?</span>
+      <span class="label">Qual é o tipo de gravação</span>
       <div class="seg" id="o-doctype-seg" role="radiogroup" aria-label="Tipo de gravação">
         <button type="button" data-doctype="treinamento" role="radio">Treinamento</button>
         <button type="button" data-doctype="reuniao" role="radio">Reunião</button>
@@ -55,7 +55,7 @@
     </div>
     <label class="field">
       <span class="label">Sobre o que é? <span class="muted">(opcional)</span></span>
-      <textarea id="o-context" rows="2" maxlength="2000" placeholder="Ex.: Treinamento de cadastro de produtos no TOTVS para a equipe do faturamento."></textarea>
+      <textarea id="o-context" rows="2" maxlength="2000" placeholder="Ex.: Treinamento de cadastro de produtos no TOTVS."></textarea>
     </label>
 
     <label id="drop" class="drop" tabindex="0">
@@ -76,7 +76,6 @@
           <label class="chk"><input type="checkbox" id="o-transcribe"> Transcrever a fala</label>
           <label>Idioma
             <select id="o-language">
-              <option value="auto">Detectar sozinho</option>
               <option value="pt">Português</option>
               <option value="en">Inglês</option>
               <option value="es">Espanhol</option>
