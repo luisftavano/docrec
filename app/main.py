@@ -115,7 +115,7 @@ def _login_page(error: str = "") -> HTMLResponse:
 
 LOGIN_HTML = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar no DocRec</title>
-<link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=0f4876"><meta name="theme-color" content="#f2f4f7">
+<link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=084975"><meta name="theme-color" content="#f2f4f7">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f2f4f7;color:#0a2238;
@@ -125,11 +125,11 @@ img{display:block;margin:0 0 14px}h1{margin:0 0 4px;font:700 24px/1.1 "Space Gro
 label{display:block;font-weight:600;margin-bottom:6px}
 input{width:100%;padding:10px 12px;border-radius:4px;border:2px solid #0a2238;background:#fff;color:#0a2238;font:inherit;font-size:15px}
 input:focus{outline:none;box-shadow:3px 3px 0 #9fc0e0}
-button{margin-top:16px;width:100%;padding:11px;border:2px solid #0a2238;border-radius:4px;background:#0f4876;color:#fff;font:inherit;font-weight:700;cursor:pointer;transition:transform .1s,box-shadow .1s}
-button:hover{background:#e2211c;color:#fff;transform:translate(-2px,-2px);box-shadow:3px 3px 0 #0a2238}.err{color:#c4121f;margin:12px 0 0;font-weight:600}
+button{margin-top:16px;width:100%;padding:11px;border:2px solid #0a2238;border-radius:4px;background:#084975;color:#fff;font:inherit;font-weight:700;cursor:pointer;transition:transform .1s,box-shadow .1s}
+button:hover{background:#e02926;color:#fff;transform:translate(-2px,-2px);box-shadow:3px 3px 0 #0a2238}.err{color:#c4121f;margin:12px 0 0;font-weight:600}
 </style></head><body>
 <form method="post" action="/login">
-<img src="/assets/libercon.png" height="26" alt="Libercon" style="height:26px;width:auto;margin-bottom:22px"><img src="/doczin.svg?state=happy&color=0f4876&size=56" width="56" height="56" alt="Doczin">
+<img src="/assets/libercon.png" height="26" alt="Libercon" style="height:26px;width:auto;margin-bottom:22px"><img src="/doczin.svg?state=happy&color=084975&size=56" width="56" height="56" alt="Doczin">
 <h1>Entrar no DocRec</h1><p>Digite a senha da sua empresa.</p>
 <label for="password">Senha</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
@@ -463,7 +463,7 @@ def export_all(frames: int = 0, video: int = 0):
 # ---------------------------------------------------------------- estilo da empresa e Doczin
 
 @app.get("/doczin.svg")
-def doczin_svg(state: str = "happy", color: str = "0f4876", face: str = "ffffff", size: int = 0):
+def doczin_svg(state: str = "happy", color: str = "084975", face: str = "ffffff", size: int = 0):
     body = doczin.svg(state, "#" + color.lstrip("#"), "#" + face.lstrip("#"), size or None)
     return Response(body, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=3600"})
 

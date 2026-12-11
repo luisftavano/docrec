@@ -6,8 +6,9 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Doczin: o mascote muda de expressão conforme o que está acontecendo.
-  const DZ = '0f4876';
-  const dzUrl = (state, size = 28, color = DZ) => `/doczin.svg?state=${state}&size=${size}&color=${color}`;
+  const DZ = '084975';
+  const DZ_BUSY = 'e02926';
+  const dzUrl = (state, size = 28, color = (state === 'working' ? DZ_BUSY : DZ)) => `/doczin.svg?state=${state}&size=${size}&color=${color}`;
   let mascotState = 'happy';
   let dragging = false;
   function setMascot(state) { if (state !== mascotState) { mascotState = state; $('#mascot').src = dzUrl(state, 28); } }
@@ -171,7 +172,7 @@
   function renderList() {
     $('#empty').hidden = videos.length > 0;
     $('#empty-text').textContent = query ? 'Nada encontrado para essa busca.' : 'Nenhum documento ainda. Envie a primeira gravação acima.';
-    $('#empty-img').src = dzUrl(query ? 'sad' : 'sleep', 64, 'a5b4fc');
+    $('#empty-img').src = dzUrl(query ? 'sad' : 'sleep', 64, '9fc0e0');
     const html = videos.map((v) => `
       <div class="row" data-open="${v.id}" tabindex="0">
         <span class="doc-ic ${v.status === 'error' ? 'error' : v.status === 'done' ? '' : 'work'}" aria-hidden="true">${DOC_IC}</span>
@@ -554,7 +555,7 @@
 
   // ------------------------------------------------------------ estilo da documentação
   const PRESETS = [
-    ['Libercon', ['#0f4876', '#0a2238', '#e2211c', '#ffffff', '#1d2330', '#5b6b7c']],
+    ['Libercon', ['#084975', '#0a2238', '#e02926', '#ffffff', '#1d2330', '#5b6b7c']],
     ['Azul corporativo', ['#0b5394', '#1f2937', '#f59e0b', '#ffffff', '#1f2937', '#6b7280']],
     ['Engenharia', ['#d9480f', '#262b33', '#fab005', '#ffffff', '#262b33', '#6b7280']],
     ['Verde sóbrio', ['#1b7f5c', '#1c2b27', '#c9a227', '#ffffff', '#1c2b27', '#5f6f69']],

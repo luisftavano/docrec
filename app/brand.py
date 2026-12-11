@@ -26,7 +26,7 @@ FONT_CHOICES = {
 DEFAULT = {
     "company": "",
     "logo": None,
-    "colors": {"primary": "#0f4876", "secondary": "#0a2238", "accent": "#e2211c",
+    "colors": {"primary": "#084975", "secondary": "#0a2238", "accent": "#e02926",
                "background": "#ffffff", "text": "#1d2330", "muted": "#5b6b7c"},
     "fonts": {"heading": {"source": "system", "family": "Inter", "file": None},
               "body": {"source": "system", "family": "Inter", "file": None}},
