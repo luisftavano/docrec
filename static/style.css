@@ -322,9 +322,9 @@ h1, h2, h3, .page-title, .m-title, .label, legend { font-family: var(--head); }
 .logo-doc::after { content: ""; position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; box-sizing: border-box;
   background: linear-gradient(45deg, var(--pink) 0 calc(50% - 1px), #000 calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
   border-left: 2px solid #000; border-bottom: 2px solid #000; }
-.logo-rec { display: inline-block; }
+.logo-rec { display: inline-block; font-weight: 500; }
 .logo-c { position: relative; display: inline-block; }
-.logo-c::after { content: ""; position: absolute; left: 45%; top: 61%; width: .2em; height: .2em; border-radius: 50%; background: var(--rec); transform: translate(-50%, -50%); animation: rec 1.6s ease-in-out infinite; }
+.logo-c::after { content: ""; position: absolute; left: 50%; top: 60%; width: .17em; height: .17em; border-radius: 50%; background: var(--rec); transform: translate(-50%, -50%); animation: rec 1.6s ease-in-out infinite; }
 @keyframes rec { 50% { opacity: .35; } }
 .logo.big { font-size: 44px; gap: 12px; }
 .logo.big .logo-paper { filter: drop-shadow(4px 4px 0 #000); }
