@@ -3,14 +3,17 @@ O mesmo código serve para a prévia da tela de Estilo e para os documentos reai
 import base64
 import html as htmllib
 import json
+import logging
 import re
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote_plus
 
 from . import brand as brandmod
-from . import db, doczin, shots
+from . import db, doczin, shots, typst_pdf
 from .media import fmt_time
+
+log = logging.getLogger("docrec.render")
 
 PAGE_MM = {"A4": (210, 297), "Letter": (215.9, 279.4)}
 UI = {
@@ -282,6 +285,9 @@ body{{padding:14px 0;background:#e9ebf0}}
             if lay["show"]["frames"]:
                 for im in sec.get("_imgs", []):
                     h += f'<figure class="shot"><img src="{im["src"]}" alt=""><figcaption>{fmt_time(im["t"])}</figcaption></figure>'
+            if sec.get("observacoes"):
+                h += (f'<div class="notice"><strong>{esc(typst_pdf.LABELS.get(lang, typst_pdf.LABELS["pt-BR"])["notes"])}:</strong> '
+                      + " ".join(esc(o) for o in sec["observacoes"]) + "</div>")
             sections.append(h + "</div>")
         for key, label in (("decisoes", "decisions"), ("acoes", "actions")):
             if report.get(key):
@@ -402,7 +408,7 @@ def attach_frames(vdir: Path, report: dict, frames: list[dict], max_total: int =
         for f in dict((f["file"], f) for f in picks).values():
             p = vdir / f["file"]
             if p.is_file() and used < max_total:
-                sec["_imgs"].append({"t": f["t"], "src": _shot_uri(p)})
+                sec["_imgs"].append({"t": f["t"], "src": _shot_uri(p), "file": f["file"]})
                 used += 1
 
 
@@ -417,6 +423,15 @@ def build_documents(vdir: Path, name: str, meta: dict, language: str, segments: 
            "warnings": warnings, "frames": [] if report else frames_for_doc(vdir, frames),
            "report": report, "generated": datetime.now()}
     (vdir / "documento.html").write_text(build_html(doc, b, for_pdf=False), encoding="utf-8")
+    # Manual em Typst quando há o relatório da IA; se o Typst faltar ou falhar, o WeasyPrint gera o PDF como antes.
+    if report and typst_pdf.available():
+        try:
+            lang = b["writing"]["language"]
+            pdf = typst_pdf.build(vdir, doc, b, UI[lang], _pretty_date(lang, doc["generated"]))
+            (vdir / "documento.pdf").write_bytes(pdf)
+            return []
+        except Exception as e:  # noqa: BLE001
+            log.warning("Typst falhou em %s, usando o WeasyPrint: %s", vdir.name, e)
     try:
         import weasyprint
         weasyprint.HTML(string=build_html(doc, b, for_pdf=True)).write_pdf(str(vdir / "documento.pdf"))

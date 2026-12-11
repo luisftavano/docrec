@@ -270,13 +270,13 @@ def _map_prompt(doc_type: str, context: str, part: str) -> str:
 FINAL_SCHEMA = ('{"titulo":"título curto e claro do documento","resumo":"um parágrafo de 2 a 4 frases: o que o vídeo ensina ou trata",'
                 '"pontos_chave":["..."],'
                 '"secoes":[{"titulo":"...","inicio":"hh:mm:ss","pontos":["explicação concreta..."],'
-                '"passos":[{"texto":"...","inicio":"hh:mm:ss"}]}],'
+                '"passos":[{"texto":"...","inicio":"hh:mm:ss"}],"observacoes":["..."]}],'
                 '"decisoes":["..."],"acoes":["..."]}')
 # Partindo das anotações, os passos já vêm prontos (com horário) e são encaixados nas seções pelo horário;
 # o modelo só organiza as seções, o que cabe no limite de tokens da Groq grátis.
 FINAL_SCHEMA_NOTES = ('{"titulo":"título curto e claro do documento","resumo":"um parágrafo de 2 a 4 frases: o que o vídeo ensina ou trata",'
                       '"pontos_chave":["..."],'
-                      '"secoes":[{"titulo":"...","inicio":"hh:mm:ss","pontos":["..."]}],'
+                      '"secoes":[{"titulo":"...","inicio":"hh:mm:ss","pontos":["..."],"observacoes":["..."]}],'
                       '"decisoes":["..."],"acoes":["..."]}')
 
 
@@ -300,6 +300,9 @@ def _final_prompt(doc_type: str, context: str, writing: dict | None, name: str, 
             "envio de links, problemas de áudio).\n"
             '- Títulos de seção dizem a tarefa ou o assunto, ex.: "Cadastrar um equipamento no grupo certo".\n'
             '- "pontos" explica o que foi dito naquela seção, de modo que o leitor aprenda sem ver o vídeo.\n' + steps +
+            '- "observacoes": o que o vídeo deixa em aberto naquela seção (um valor ou campo que não aparece, uma tela '
+            'cortada, uma fala que não dá para entender, uma etapa pulada), uma frase curta cada, para o leitor saber '
+            'onde conferir. Se nada ficou em aberto, lista vazia.\n'
             '- "pontos_chave": no máximo 5 regras ou cuidados que valem para o vídeo inteiro e foram ditos com clareza. '
             'Não repita o resumo nem os títulos. Se não houver, lista vazia.\n'
             '- "decisoes" e "acoes": só o que foi decidido ou combinado de forma explícita (quem faz o quê). Num '
@@ -370,7 +373,8 @@ def normalize(raw: dict, duration: float, name: str) -> dict:
             continue
         t = to_seconds(s.get("inicio"))
         secs.append({"titulo": str(s["titulo"]).strip(), "inicio": max(0.0, min(t or 0.0, duration or 1e9)),
-                     "pontos": _strs(s.get("pontos")), "passos": _steps(s.get("passos"))})
+                     "pontos": _strs(s.get("pontos")), "passos": _steps(s.get("passos")),
+                     "observacoes": _strs(s.get("observacoes"))})
     secs.sort(key=lambda s: s["inicio"])
     for i, s in enumerate(secs):
         s["fim"] = secs[i + 1]["inicio"] if i + 1 < len(secs) else max(duration, s["inicio"] + 1)
@@ -502,6 +506,8 @@ def to_markdown(rep: dict) -> str:
         out += [f"## {s['titulo']} ({fmt_time(s['inicio'])})"] + [f"- {p}" for p in s["pontos"]]
         if s.get("passos"):
             out += ["", "**Passo a passo:**"] + [f"{i}. {step_text(p)}" for i, p in enumerate(s["passos"], 1)]
+        if s.get("observacoes"):
+            out += ["", "**Observações:**"] + [f"- {o}" for o in s["observacoes"]]
         out.append("")
     if rep.get("decisoes"):
         out += ["## Decisões"] + [f"- {p}" for p in rep["decisoes"]] + [""]
