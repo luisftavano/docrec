@@ -31,18 +31,31 @@ def available() -> dict:
     return {"provider": "none", "ok": False, "detail": "transcrição desligada"}
 
 
+def vocab_prompt(vocabulary: str = "", name: str = "") -> str:
+    """Texto curto que o Whisper recebe como "prompt": a grafia certa dos nomes e termos do vídeo."""
+    terms = [t.strip() for t in re.split(r"[,;\n]+", vocabulary or "") if t.strip()]
+    out = ""
+    if terms:
+        out = "Termos: " + ", ".join(dict.fromkeys(terms)) + "."
+    clean_name = re.sub(r"\s+", " ", re.sub(r"[_\[\]()]+", " ", name or "")).strip()
+    clean_name = re.sub(r"\b\d{4}[ _-]\d{2}[ _-]\d{2}.*$", "", clean_name).strip(" -")
+    if clean_name:
+        out = (out + " Assunto: " + clean_name + ".").strip()
+    return out[:400]
+
+
 def transcribe(audio: Path, duration: float, language: str, model_size: str,
-               on_progress: Callable[[float], None]) -> tuple[Segments, str]:
+               on_progress: Callable[[float], None], prompt: str = "") -> tuple[Segments, str]:
     provider = config.TRANSCRIBE_PROVIDER
     lang = None if language in ("", "auto") else language
     if provider == "local":
-        return _local(audio, duration, lang, model_size or config.WHISPER_MODEL, on_progress)
+        return _local(audio, duration, lang, model_size or config.WHISPER_MODEL, on_progress, prompt)
     if provider == "openai":
-        return _api(audio, duration, lang, on_progress)
+        return _api(audio, duration, lang, on_progress, prompt)
     raise MediaError("Transcrição desligada (TRANSCRIBE_PROVIDER=none).")
 
 
-def _local(audio, duration, lang, model_size, on_progress):
+def _local(audio, duration, lang, model_size, on_progress, prompt=""):
     try:
         from faster_whisper import WhisperModel
     except ImportError as e:
@@ -52,7 +65,8 @@ def _local(audio, duration, lang, model_size, on_progress):
             model_size, device="cpu", compute_type="int8", download_root=str(config.MODELS_DIR)
         )
     model = _local_model[model_size]
-    gen, info = model.transcribe(str(audio), language=lang, vad_filter=True, beam_size=1)
+    gen, info = model.transcribe(str(audio), language=lang, vad_filter=True, beam_size=1,
+                                initial_prompt=prompt or None)
     segments: Segments = []
     for seg in gen:
         text = seg.text.strip()
@@ -63,7 +77,7 @@ def _local(audio, duration, lang, model_size, on_progress):
     return segments, lang_code(info.language or (lang or ""))
 
 
-def _api(audio, duration, lang, on_progress):
+def _api(audio, duration, lang, on_progress, prompt=""):
     if not config.TRANSCRIBE_API_KEY:
         raise MediaError("Falta TRANSCRIBE_API_KEY para transcrever pela API.")
     piece_seconds = 600  # 10 min a 48 kbps ≈ 3,6 MB, bem abaixo do limite de 25 MB das APIs
@@ -83,7 +97,9 @@ def _api(audio, duration, lang, on_progress):
         results: list[tuple[str, Segments]] = []  # (idioma detectado, falas) de cada parte
         with httpx.Client(timeout=httpx.Timeout(600.0, connect=30.0)) as client:
             def run(i: int, piece: Path, force: str | None) -> tuple[str, Segments]:
-                data = {"model": config.TRANSCRIBE_MODEL, "response_format": "verbose_json"}
+                data = {"model": config.TRANSCRIBE_MODEL, "response_format": "verbose_json", "temperature": "0"}
+                if prompt:
+                    data["prompt"] = prompt
                 if force:
                     data["language"] = force
                 result = _post_with_retry(client, piece, data)
@@ -91,7 +107,7 @@ def _api(audio, duration, lang, on_progress):
                 segs = []
                 for s in result.get("segments") or []:
                     text = (s.get("text") or "").strip()
-                    if text and float(s.get("no_speech_prob") or 0) < 0.8:
+                    if text and float(s.get("no_speech_prob") or 0) < 0.8 and not echoes_prompt(text, prompt):
                         segs.append({"start": offset + float(s["start"]), "end": offset + float(s["end"]), "text": text})
                 return lang_code(result.get("language", "")) or (force or ""), segs
 
@@ -108,6 +124,12 @@ def _api(audio, duration, lang, on_progress):
             on_progress(1.0)
     segments = [s for _, segs in results for s in segs]
     return segments, language
+
+
+def echoes_prompt(text: str, prompt: str) -> bool:
+    """Em trechos de silêncio o Whisper às vezes "lê" de volta o próprio prompt; essas falas são descartadas."""
+    t, p = _norm(text), _norm(prompt)
+    return bool(p) and len(t) >= 8 and t in p
 
 
 def lang_code(value: str) -> str:
@@ -178,7 +200,8 @@ def clean(segments: Segments, language: str) -> tuple[Segments, str]:
     return (kept or segments), label(code)
 
 
-def redo_window(audio: Path, segments: Segments, start: float, length: float, language: str) -> Segments:
+def redo_window(audio: Path, segments: Segments, start: float, length: float, language: str,
+                prompt: str = "") -> Segments:
     """Transcreve de novo um trecho do áudio já no idioma certo e troca as falas desse trecho."""
     if config.TRANSCRIBE_PROVIDER != "openai" or not config.TRANSCRIBE_API_KEY:
         raise MediaError("refazer um trecho só funciona com a transcrição pela API")
@@ -190,12 +213,15 @@ def redo_window(audio: Path, segments: Segments, start: float, length: float, la
         if proc.returncode != 0 or not piece.exists():
             raise MediaError(f"Falha ao cortar o áudio: {proc.stderr[-300:]}")
         with httpx.Client(timeout=httpx.Timeout(600.0, connect=30.0)) as client:
-            result = _post_with_retry(client, piece, {"model": config.TRANSCRIBE_MODEL, "response_format": "verbose_json",
-                                                      "language": lang_code(language)})
+            data = {"model": config.TRANSCRIBE_MODEL, "response_format": "verbose_json", "temperature": "0",
+                    "language": lang_code(language)}
+            if prompt:
+                data["prompt"] = prompt
+            result = _post_with_retry(client, piece, data)
     new = []
     for s in result.get("segments") or []:
         text = (s.get("text") or "").strip()
-        if text and float(s.get("no_speech_prob") or 0) < 0.8:
+        if text and float(s.get("no_speech_prob") or 0) < 0.8 and not echoes_prompt(text, prompt):
             new.append({"start": start + float(s["start"]), "end": start + float(s["end"]), "text": text})
     rest = [s for s in segments if not (start <= s["start"] < start + length)]
     return sorted(rest + new, key=lambda s: s["start"])
@@ -210,14 +236,29 @@ def _post_with_retry(client: httpx.Client, piece: Path, data: dict) -> dict:
     url = f"{config.TRANSCRIBE_BASE_URL}/audio/transcriptions"
     headers = {"Authorization": f"Bearer {config.TRANSCRIBE_API_KEY}"}
     last = ""
-    for attempt in range(4):
-        with piece.open("rb") as fh:
-            resp = client.post(url, headers=headers, data=data, files={"file": (piece.name, fh, "audio/mpeg")})
+    waited = 0.0
+    for attempt in range(40):
+        try:
+            with piece.open("rb") as fh:
+                resp = client.post(url, headers=headers, data=data, files={"file": (piece.name, fh, "audio/mpeg")})
+        except httpx.HTTPError as e:
+            last = str(e)
+            time.sleep(10)
+            continue
         if resp.status_code == 200:
             return resp.json()
         last = f"{resp.status_code}: {resp.text[:300]}"
         if resp.status_code in (429, 500, 502, 503, 504):
-            time.sleep(2 ** attempt * 2)
+            # No plano grátis da Groq o limite é de áudio por hora: espera o tempo que a API pedir.
+            try:
+                wait = float(resp.headers.get("retry-after", "") or 0)
+            except ValueError:
+                wait = 0.0
+            wait = min(max(wait, 2 ** min(attempt, 5) * 2), 900)
+            if waited + wait > 3 * 3600:
+                break
+            time.sleep(wait)
+            waited += wait
             continue
         break
     raise MediaError(f"A API de transcrição recusou o pedido ({last}).")

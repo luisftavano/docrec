@@ -34,7 +34,7 @@ DEFAULT = {
                "show": {"metadata": True, "summary": True, "transcript": False, "frames": True}},
     "writing": {"language": "pt-BR", "tone": "neutro", "detail": "medio",
                 "sections": {"resumo": True, "topicos": True, "decisoes": True, "termos": True},
-                "instructions": ""},
+                "instructions": "", "vocabulary": ""},
 }
 
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -92,6 +92,7 @@ def clean(raw: dict) -> dict:
     if not any(w["sections"].values()):
         w["sections"]["resumo"] = True
     w["instructions"] = str(w["instructions"] or "")[:1500].strip()
+    w["vocabulary"] = str(w.get("vocabulary") or "")[:600].strip()
     logo = b.get("logo")
     b["logo"] = logo if logo and (BRAND_DIR / str(logo)).is_file() else None
     return b

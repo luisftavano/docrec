@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 from . import brand as brandmod
-from . import config, db, render, summarize, transcribe
+from . import config, db, render, shots, summarize, transcribe
 from .media import MediaError, fmt_time, probe, run_ffmpeg
 
 log = logging.getLogger("docrec")
@@ -125,12 +125,16 @@ def _process(video_id: str, row) -> None:
         plan.append(("compress", "Convertendo para mp4", 22))
     if want_summary:
         plan.append(("summary", "Gerando resumo", 6))
+        if meta["has_video"]:
+            plan.append(("shots", "Tirando os prints dos passos", 4))
     plan.append(("docs", "Montando documento", 2))
     prog = Progress(video_id, plan)
 
     segments: list[dict] = []
     language = ""
     frames: list[dict] = []
+    writing = brandmod.load()["writing"]
+    vocab = transcribe.vocab_prompt(writing.get("vocabulary", ""), row["name"])
     if reuse:
         tj = json.loads((vdir / "transcript.json").read_text(encoding="utf-8"))
         segments, language = tj.get("segments", []), tj.get("language", "")
@@ -142,7 +146,7 @@ def _process(video_id: str, row) -> None:
                 # Transcrições antigas tiravam o idioma dos primeiros 10 min; se ele estava errado,
                 # esse trecho foi transcrito no idioma errado. Refaz só ele.
                 try:
-                    segments = transcribe.redo_window(audio, segments, 0, 600, language)
+                    segments = transcribe.redo_window(audio, segments, 0, 600, language, vocab)
                     segments, language = transcribe.clean(segments, language)
                 except Exception as e:  # noqa: BLE001
                     warnings.append(f"Não consegui refazer o começo da transcrição: {str(e)[:200]}")
@@ -159,7 +163,7 @@ def _process(video_id: str, row) -> None:
         prog.start("transcribe")
         try:
             segments, language = transcribe.transcribe(
-                audio, duration, opts.get("language", "auto"), opts.get("whisper_model", ""), prog.frac)
+                audio, duration, opts.get("language", "auto"), opts.get("whisper_model", ""), prog.frac, vocab)
         except MediaError as e:
             warnings.append(f"Transcrição falhou: {e}")
         prog.finish_step()
@@ -189,7 +193,7 @@ def _process(video_id: str, row) -> None:
         if segments:
             try:
                 report = summarize.generate(row["name"], duration, segments, opts.get("context", ""),
-                                            opts.get("doc_type", "geral"), brandmod.load()["writing"], prog.frac)
+                                            opts.get("doc_type", "geral"), writing, prog.frac)
                 summary = summarize.to_markdown(report)
                 (vdir / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
             except Exception as e:  # noqa: BLE001
@@ -203,6 +207,17 @@ def _process(video_id: str, row) -> None:
         else:
             warnings.append("Resumo não gerado: não há transcrição para resumir.")
         prog.finish_step()
+        if meta["has_video"]:
+            prog.start("shots")
+            if report:
+                video = src if src is not None else (vdir / "compressed.mp4" if (vdir / "compressed.mp4").exists() else None)
+                try:
+                    shots.step_shots(report, vdir, video, frames, duration, prog.frac)
+                    (vdir / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+                except Exception as e:  # noqa: BLE001 - sem prints o documento ainda sai
+                    log.warning("prints dos passos falharam em %s: %s", video_id, e)
+                    warnings.append("Não consegui tirar os prints dos passos.")
+            prog.finish_step()
 
     prog.start("docs")
     _write_documents(vdir, row["name"], meta, language, segments, frames, summary, warnings, report)

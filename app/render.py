@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import quote_plus
 
 from . import brand as brandmod
-from . import db, doczin
+from . import db, doczin, shots
 from .media import fmt_time
 
 PAGE_MM = {"A4": (210, 297), "Letter": (215.9, 279.4)}
@@ -18,7 +18,7 @@ UI = {
               "frames": "Quadros", "duration": "Duração", "format": "Formato", "resolution": "Resolução",
               "fps": "Quadros por segundo", "language": "Idioma falado", "recorded": "Gravado em", "audio_only": "somente áudio",
               "page": "Página", "of": "de", "warnings": "Avisos", "generated": "Gerado em", "time": "Tempo", "text": "Fala",
-              "key": "Pontos-chave", "steps": "Passo a passo", "decisions": "Decisões", "actions": "Ações e pendências",
+              "key": "Pontos-chave", "steps": "Passo a passo", "step": "Passo", "decisions": "Decisões", "actions": "Ações e pendências",
               "glossary": "Glossário", "goal": "Objetivo deste documento", "at": "no vídeo", "kinds": {
                   "geral": "Documentação de vídeo", "aula": "Documentação de aula", "reuniao": "Ata de reunião",
                   "treinamento": "Material de treinamento"}},
@@ -26,7 +26,7 @@ UI = {
            "frames": "Frames", "duration": "Duration", "format": "Format", "resolution": "Resolution",
            "fps": "Frames per second", "language": "Spoken language", "recorded": "Recorded on", "audio_only": "audio only",
            "page": "Page", "of": "of", "warnings": "Notices", "generated": "Generated on", "time": "Time", "text": "Speech",
-           "key": "Key points", "steps": "Step by step", "decisions": "Decisions", "actions": "Actions and open items",
+           "key": "Key points", "steps": "Step by step", "step": "Step", "decisions": "Decisions", "actions": "Actions and open items",
            "glossary": "Glossary", "goal": "Purpose of this document", "at": "in the video", "kinds": {
                "geral": "Video documentation", "aula": "Lesson notes", "reuniao": "Meeting minutes",
                "treinamento": "Training material"}},
@@ -34,7 +34,7 @@ UI = {
            "frames": "Cuadros", "duration": "Duración", "format": "Formato", "resolution": "Resolución",
            "fps": "Cuadros por segundo", "language": "Idioma hablado", "recorded": "Grabado el", "audio_only": "solo audio",
            "page": "Página", "of": "de", "warnings": "Avisos", "generated": "Generado el", "time": "Tiempo", "text": "Habla",
-           "key": "Puntos clave", "steps": "Paso a paso", "decisions": "Decisiones", "actions": "Acciones y pendientes",
+           "key": "Puntos clave", "steps": "Paso a paso", "step": "Paso", "decisions": "Decisiones", "actions": "Acciones y pendientes",
            "glossary": "Glosario", "goal": "Objetivo de este documento", "at": "en el video", "kinds": {
                "geral": "Documentación de video", "aula": "Apuntes de clase", "reuniao": "Acta de reunión",
                "treinamento": "Material de capacitación"}},
@@ -156,6 +156,12 @@ table{{border-collapse:collapse;width:100%}}
 .sec h3{{margin:9pt 0 3pt}}
 .shot{{margin:8pt 0 10pt;break-inside:avoid;text-align:center}}
 .shot img{{max-width:100%;max-height:78mm;border-radius:3pt;border:.5pt solid {c['muted']}55}}
+.steps{{margin:6pt 0}}
+.step{{margin:0 0 9pt;break-inside:avoid}}
+.step .tx{{display:flex;gap:8pt;align-items:baseline}}
+.step .n{{flex:none;background:var(--primary);color:#fff;border-radius:3pt;padding:1pt 6pt;font-size:8.5pt;font-weight:700;font-family:{stack_h};white-space:nowrap}}
+.step .shot{{margin:5pt 0 2pt}}
+.step .shot img{{max-height:70mm}}
 .shot figcaption{{font-size:8pt;color:var(--muted);margin-top:2pt;font-family:'DejaVu Sans Mono','Liberation Mono',monospace}}
 dl.gl dt{{font-weight:700;color:var(--secondary);margin-top:5pt}} dl.gl dd{{margin:0 0 0 12pt}}
 .notice{{background:{c['accent']}22;border-left:3pt solid var(--accent);padding:6pt 10pt;margin:10pt 0;font-size:9.5pt}}
@@ -263,7 +269,14 @@ body{{padding:14px 0;background:#e9ebf0}}
             if sec.get("pontos"):
                 h += "<ul>" + "".join(f"<li>{esc(p)}</li>" for p in sec["pontos"]) + "</ul>"
             if sec.get("passos"):
-                h += f'<h3>{esc(t["steps"])}</h3><ol>' + "".join(f"<li>{esc(p)}</li>" for p in sec["passos"]) + "</ol>"
+                h += f'<h3>{esc(t["steps"])}</h3><div class="steps">'
+                for n, p in enumerate(sec["passos"], 1):
+                    text = p.get("texto", "") if isinstance(p, dict) else str(p)
+                    h += f'<div class="step"><div class="tx"><span class="n">{esc(t["step"])} {n}</span><span>{esc(text)}</span></div>'
+                    if isinstance(p, dict) and p.get("_src") and lay["show"]["frames"]:
+                        h += f'<figure class="shot"><img src="{p["_src"]}" alt=""><figcaption>{fmt_time(p.get("img_t") or 0)}</figcaption></figure>'
+                    h += "</div>"
+                h += "</div>"
             if lay["show"]["frames"]:
                 for im in sec.get("_imgs", []):
                     h += f'<figure class="shot"><img src="{im["src"]}" alt=""><figcaption>{fmt_time(im["t"])}</figcaption></figure>'
@@ -339,12 +352,45 @@ def distinct_frames(vdir: Path, frames: list[dict], threshold: float = 6.0) -> l
     return kept
 
 
+def _screen_pool(vdir: Path, frames: list[dict]) -> list[dict]:
+    """Quadros distintos que mostram uma tela (não o quadro escuro de quem está falando)."""
+    from PIL import Image
+    out = []
+    for f in distinct_frames(vdir, frames):
+        try:
+            with Image.open(vdir / f["file"]) as im:
+                if shots.is_screen(im):
+                    out.append(f)
+        except OSError:
+            continue
+    return out
+
+
+def _shot_uri(p: Path) -> str:
+    """Print recortado (sem a faixa dos participantes), como data URI."""
+    import base64
+    import io
+    from PIL import Image
+    with Image.open(p) as im:
+        im = shots.tidy(im.convert("RGB"))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=82)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
 def attach_frames(vdir: Path, report: dict, frames: list[dict], max_total: int = 40) -> None:
-    """Escolhe, para cada seção, os prints do trecho em que ela é explicada (guarda em sec['_imgs'])."""
-    pool = distinct_frames(vdir, frames)
+    """Coloca os prints: o de cada passo (guardado em steps/) e, nas seções sem passos, quadros da tela
+    do trecho em que a seção é explicada (guarda em sec['_imgs'] e passo['_src'])."""
     used = 0
     for sec in report.get("secoes", []):
+        for p in sec.get("passos", []):
+            if isinstance(p, dict) and p.get("img") and (vdir / p["img"]).is_file():
+                p["_src"] = _data_uri(vdir / p["img"], "image/jpeg")
+    pool = _screen_pool(vdir, frames)
+    for sec in report.get("secoes", []):
         sec["_imgs"] = []
+        if any(isinstance(p, dict) and p.get("_src") for p in sec.get("passos", [])):
+            continue
         span = sec["fim"] - sec["inicio"]
         want = 1 + (span >= 600) + (span >= 1500)
         cand = [f for f in pool if sec["inicio"] <= f["t"] < sec["fim"]]
@@ -357,7 +403,7 @@ def attach_frames(vdir: Path, report: dict, frames: list[dict], max_total: int =
         for f in dict((f["file"], f) for f in picks).values():
             p = vdir / f["file"]
             if p.is_file() and used < max_total:
-                sec["_imgs"].append({"t": f["t"], "src": _data_uri(p, "image/jpeg")})
+                sec["_imgs"].append({"t": f["t"], "src": _shot_uri(p)})
                 used += 1
 
 

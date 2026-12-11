@@ -381,6 +381,7 @@
     $('#st-lang').value = b.writing.language; $('#st-tone').value = b.writing.tone; $('#st-detail').value = b.writing.detail;
     document.querySelectorAll('[data-sec]').forEach((el) => { el.checked = !!b.writing.sections[el.dataset.sec]; });
     $('#st-instr').value = b.writing.instructions;
+    $('#st-vocab').value = b.writing.vocabulary || '';
     refreshAssets();
   }
 
@@ -398,7 +399,7 @@
       company: $('#st-company').value, logo: brand.logo, colors,
       fonts: { heading: readFont('heading'), body: readFont('body') },
       layout: { page: $('#st-page').value, cover: $('#st-cover').checked, doczin: $('#st-doczin').checked, footer: $('#st-footer').value, frames_per_row: Number($('#st-fpr').value), show },
-      writing: { language: $('#st-lang').value, tone: $('#st-tone').value, detail: $('#st-detail').value, sections, instructions: $('#st-instr').value },
+      writing: { language: $('#st-lang').value, tone: $('#st-tone').value, detail: $('#st-detail').value, sections, instructions: $('#st-instr').value, vocabulary: $('#st-vocab').value },
     };
   }
 

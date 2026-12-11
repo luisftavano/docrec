@@ -4,3 +4,4 @@ python-multipart>=0.0.9
 httpx>=0.27
 anthropic>=0.40
 weasyprint>=62
+Pillow>=10
