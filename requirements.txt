@@ -6,3 +6,4 @@ anthropic>=2.20
 weasyprint>=62
 Pillow>=10
 typst>=0.13
+pypdf>=4

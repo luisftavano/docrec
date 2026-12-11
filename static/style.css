@@ -251,6 +251,18 @@ audio { background: transparent; }
 .dz-input { display: flex; gap: 8px; align-items: flex-end; padding: 12px 14px; border-top: 1px solid var(--line); background: #fff; }
 .dz-input textarea { min-height: 44px; max-height: 120px; resize: none; border-radius: 22px; padding: 11px 16px; }
 .dz-input .send { width: 44px; height: 44px; padding: 0; border-radius: 50%; flex: none; }
+.dz-input .clip { width: 40px; height: 44px; flex: none; border: 0; background: transparent; color: var(--muted); border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
+.dz-input .clip:hover:not(:disabled) { color: var(--primary); background: var(--primary-soft); }
+.dz-input .clip:disabled { opacity: .45; cursor: not-allowed; }
+.dz-attached { padding: 10px 14px 0; background: #fff; border-top: 1px solid var(--line); }
+.dz-attached + .dz-input { border-top: 0; }
+.file-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 8px 6px 12px; border-radius: 12px; background: var(--primary-soft); color: var(--primary-ink); font-size: 13px; }
+.file-chip b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-chip span { color: var(--muted); white-space: nowrap; }
+.file-chip button { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px 4px; font-size: 16px; line-height: 1; border-radius: 6px; }
+.file-chip button:hover { background: rgba(0,0,0,.06); }
+.dz-panel.drop { outline: 2px dashed var(--primary); outline-offset: -6px; }
+.msg .pairs { margin: 8px 0 0; padding-left: 18px; white-space: normal; font-size: 13px; }
 .dz-empty { color: var(--muted); font-size: 14px; margin: 0; }
 
 /* aparência */

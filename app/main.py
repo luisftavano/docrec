@@ -17,7 +17,7 @@ import zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -25,7 +25,7 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
 from . import brand as brandmod
-from . import actions, config, db, doczin, pipeline, render, summarize, transcribe
+from . import actions, attach, config, db, doczin, pipeline, render, summarize, transcribe
 
 log = logging.getLogger("docrec")
 logging.basicConfig(level=logging.INFO)
@@ -583,6 +583,8 @@ def doczin_action(vid: str, body: dict):
     try:
         if action == "replace":
             out = actions.replace_term(vid, str(body.get("old", "")), str(body.get("new", "")))
+        elif action == "replace_many":
+            out = actions.replace_terms(vid, body.get("pairs") or [])
         elif action == "remove_section":
             out = actions.remove_section(vid, int(body.get("section", -1)))
         elif action == "redo_section":
@@ -604,6 +606,16 @@ def doczin_action(vid: str, body: dict):
     return {**out, **actions.info(vid)}
 
 
+@app.post("/api/doczin/attach")
+async def doczin_attach(file: UploadFile = File(...)):
+    """Lê um arquivo anexado na conversa e devolve o texto. O arquivo não fica salvo no servidor."""
+    raw = await file.read(attach.MAX_BYTES + 1)
+    try:
+        return await run_in_threadpool(attach.read, file.filename or "arquivo", raw)
+    except attach.AttachError as e:
+        raise HTTPException(400, str(e))
+
+
 @app.post("/api/videos/{vid}/doczin/chat")
 def doczin_chat(vid: str, body: dict):
     """Conversa com o Doczin sobre um documento. Mudanças só voltam como proposta de ação."""
@@ -611,7 +623,7 @@ def doczin_chat(vid: str, body: dict):
     if not isinstance(history, list):
         raise HTTPException(400, "Pedido inválido.")
     try:
-        return actions.chat(vid, history)
+        return actions.chat(vid, history, attach.clean((body or {}).get("file")))
     except actions.DoczinError as e:
         raise HTTPException(400, str(e))
     except summarize.LLMError as e:

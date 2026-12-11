@@ -265,7 +265,10 @@
   <div class="dz-quick" id="dz-quick"></div>
   <div id="dz-form"></div>
   <div class="dz-log" id="dz-log" aria-live="polite"></div>
+  <div id="dz-attached" class="dz-attached" hidden></div>
   <form class="dz-input" id="dz-input" autocomplete="off">
+    <input type="file" id="dz-file" accept=".pdf,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp" hidden>
+    <button class="clip" id="dz-clip" type="button" aria-label="Anexar um arquivo" title="Anexar um arquivo (PDF, Word, texto ou imagem, até 10 MB)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>
     <textarea id="dz-text" rows="1" maxlength="1500" placeholder="Pergunte ou peça um ajuste…"></textarea>
     <button class="btn primary send" type="submit" aria-label="Enviar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
   </form>

@@ -208,6 +208,8 @@
   let dzId = null, dzDetail = null, dzDocsHtml = null;
   let docVer = 0;
   const chatFor = (id) => (chats[id] = chats[id] || []);
+  const files = {}; // anexo da conversa, por documento; fica só neste navegador
+  let attaching = false;
 
   async function openVideo(id) {
     openId = id; tab = 'doc';
@@ -351,7 +353,9 @@
     const q = $('#dz-quick'); if (!q) return;
     const busy = dz.busy || dz.thinking;
     $('#dz-fab-img').src = dzUrl(busy ? 'working' : 'happy', 48);
-    $('#dz-text').disabled = !cfg.summary || !dzId; $('#dz-input').querySelector('button').disabled = !cfg.summary || !dzId;
+    $('#dz-text').disabled = !cfg.summary || !dzId; $('#dz-input').querySelector('.send').disabled = !cfg.summary || !dzId;
+    $('#dz-clip').disabled = !cfg.summary || !dzId || attaching;
+    renderAttached();
     if (!dzId) { q.hidden = true; $('#dz-form').innerHTML = ''; renderLog(); return; }
     q.hidden = false;
     const ai = !!cfg.summary, hasSec = dz.sections.length > 0;
@@ -367,16 +371,41 @@
     const face = $('#dz-face'); if (face) face.src = dzUrl(busy ? 'working' : 'happy', 34);
   }
 
+  const kb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  function renderAttached() {
+    const box = $('#dz-attached'); const f = dzId && files[dzId];
+    box.hidden = !f && !attaching;
+    box.innerHTML = attaching ? '<div class="file-chip"><span>Lendo o arquivo…</span></div>'
+      : f ? `<div class="file-chip" title="O Doczin usa este arquivo nas respostas"><b>${esc(f.name)}</b><span>${kb(f.size)}${f.cut ? ', só o começo' : ''}</span><button type="button" data-dz-unattach aria-label="Tirar o arquivo">×</button></div>` : '';
+    $('#dz-text').placeholder = f ? 'Pergunte sobre o arquivo ou o documento…' : 'Pergunte ou peça um ajuste…';
+  }
+
+  async function attachFile(file) {
+    const id = dzId; if (!id || !file || attaching) return;
+    const log = chatFor(id);
+    if (file.size > 10 * 1024 * 1024) { log.push({ role: 'assistant', text: 'Esse arquivo passa de 10 MB. Mande um menor ou só a parte que importa.', error: true }); return renderDz(); }
+    attaching = true; renderDz();
+    try {
+      const fd = new FormData(); fd.append('file', file);
+      const r = await api('/api/doczin/attach', { method: 'POST', body: fd });
+      files[id] = r;
+      log.push({ role: 'note', text: `Arquivo anexado: ${r.name}${r.cut ? ' (é grande, li só o começo)' : ''}. Vou usar ele nas próximas respostas.` });
+    } catch (e) { log.push({ role: 'assistant', text: e.message, error: true }); }
+    attaching = false; renderDz();
+    const t = $('#dz-text'); if (!t.disabled) t.focus();
+  }
+
   function renderLog() {
     const log = $('#dz-log'); if (!log) return;
     if (!dzId) { log.innerHTML = '<div class="msg dz-msg">Oi! Quando um documento ficar pronto, eu respondo dúvidas sobre ele e faço ajustes no texto. Envie uma gravação para começar.</div>'; return; }
     const msgs = chatFor(dzId);
     const name = dzDetail ? `“${esc(dzDetail.name)}”` : 'este documento';
-    log.innerHTML = (msgs.length ? '' : `<div class="msg dz-msg">Oi! Estou com ${name} aberto. Pergunte o que quiser sobre ele, por exemplo: “Quais são os passos para cadastrar um produto?”\n\nPara ajustar o texto, use os botões acima.</div>`)
+    log.innerHTML = (msgs.length ? '' : `<div class="msg dz-msg">Oi! Estou com ${name} aberto. Pergunte o que quiser sobre ele, por exemplo: “Quais são os passos para cadastrar um produto?”\n\nPara ajustar o texto, use os botões acima. Pelo clipe você pode anexar um arquivo, como um procedimento da empresa ou uma lista com os nomes certos.</div>`)
       + msgs.map((m, i) => {
         if (m.role === 'note') return `<div class="msg note">${esc(m.text)}</div>`;
         if (m.role === 'user') return `<div class="msg me">${esc(m.text)}</div>`;
-        const act = m.action && !m.done ? `<div class="act"><button class="btn small primary" data-dz-apply="${i}" ${dz.busy ? 'disabled' : ''}>${esc(actionLabel(m.action))}</button><button class="btn small ghost" data-dz-skip="${i}">Agora não</button></div>` : '';
+        const pairs = m.action && m.action.type === 'replace_many' && !m.done ? `<ul class="pairs">${m.action.pairs.map((p) => `<li>“${esc(p.old)}” por “${esc(p.new)}”</li>`).join('')}</ul>` : '';
+        const act = m.action && !m.done ? `${pairs}<div class="act"><button class="btn small primary" data-dz-apply="${i}" ${dz.busy ? 'disabled' : ''}>${esc(actionLabel(m.action))}</button><button class="btn small ghost" data-dz-skip="${i}">Agora não</button></div>` : '';
         return `<div class="msg dz-msg ${m.error ? 'err-msg' : ''}">${esc(m.text)}${act}</div>`;
       }).join('')
       + (dz.thinking ? '<div class="msg dz-msg"><span class="typing"><i></i><i></i><i></i></span></div>' : '');
@@ -385,10 +414,10 @@
 
   function actionLabel(a) {
     const sec = (i) => (dz.sections[i] ? `“${dz.sections[i].titulo}”` : `a seção ${i + 1}`);
-    return { replace: `Trocar “${a.old}” por “${a.new}”`, remove_section: `Tirar ${sec(a.section)}`, redo_section: `Refazer ${sec(a.section)}`, shorten: 'Deixar mais curto', undo: 'Desfazer a última mudança' }[a.type] || 'Aplicar';
+    return { replace: `Trocar “${a.old}” por “${a.new}”`, replace_many: `Fazer as ${a.pairs ? a.pairs.length : ''} trocas`, remove_section: `Tirar ${sec(a.section)}`, redo_section: `Refazer ${sec(a.section)}`, shorten: 'Deixar mais curto', undo: 'Desfazer a última mudança' }[a.type] || 'Aplicar';
   }
 
-  const WORKING = { replace: 'Trocando os termos…', remove_section: 'Tirando a seção…', redo_section: 'Reescrevendo a seção a partir do vídeo. Pode levar um minuto…', shorten: 'Deixando o texto mais curto…', undo: 'Desfazendo…' };
+  const WORKING = { replace: 'Trocando os termos…', replace_many: 'Trocando os termos…', remove_section: 'Tirando a seção…', redo_section: 'Reescrevendo a seção a partir do vídeo. Pode levar um minuto…', shorten: 'Deixando o texto mais curto…', undo: 'Desfazendo…' };
   async function runAction(body) {
     const id = dzId, log = chatFor(id); if (!id) return;
     dz.busy = true; dz.form = null; log.push({ role: 'note', text: WORKING[body.action] || 'Ajustando…' }); renderDz();
@@ -407,7 +436,7 @@
     log.push({ role: 'user', text }); dz.thinking = true; renderDz();
     try {
       const msgs = log.filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.error).map((m) => ({ role: m.role, text: m.text }));
-      const r = await api(`/api/videos/${id}/doczin/chat`, { method: 'POST', json: { messages: msgs } });
+      const r = await api(`/api/videos/${id}/doczin/chat`, { method: 'POST', json: { messages: msgs, file: files[id] || null } });
       log.push({ role: 'assistant', text: r.reply, action: r.action });
     } catch (e) { log.push({ role: 'assistant', text: e.message, error: true }); }
     dz.thinking = false; if (dzId === id) renderDz();
@@ -429,10 +458,12 @@
 
   // ------------------------------------------------------------ eventos
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-open],[data-tab],[data-seek],[data-act],[data-retry-up],[data-dz],[data-dz-cancel],[data-dz-apply],[data-dz-skip],[data-doctype],[data-dz-open],#dz-fab,#dz-close');
+    const t = e.target.closest('[data-open],[data-tab],[data-seek],[data-act],[data-retry-up],[data-dz],[data-dz-cancel],[data-dz-apply],[data-dz-skip],[data-doctype],[data-dz-open],[data-dz-unattach],#dz-fab,#dz-close,#dz-clip');
     if (!t) return;
     if (t.id === 'dz-fab') return setPanel($('#dz-panel').hidden);
     if (t.id === 'dz-close') return setPanel(false);
+    if (t.id === 'dz-clip') return $('#dz-file').click();
+    if (t.dataset.dzUnattach !== undefined) { if (dzId && files[dzId]) { chatFor(dzId).push({ role: 'note', text: `Tirei o arquivo ${files[dzId].name} da conversa.` }); delete files[dzId]; } return renderDz(); }
     if (t.dataset.dzOpen !== undefined) { if (detail && detail.status === 'done') bindDz(detail.id, detail); return setPanel(true); }
     if (t.dataset.doctype) { setDocType(t.dataset.doctype); saveOptions(); return; }
     if (t.dataset.dz) {
@@ -456,7 +487,7 @@
     if (t.dataset.dzApply !== undefined) {
       const m = chatFor(dzId)[Number(t.dataset.dzApply)]; if (!m || !m.action) return;
       m.done = true; const a = m.action;
-      return runAction({ action: a.type, old: a.old, new: a.new, section: a.section });
+      return runAction({ action: a.type, old: a.old, new: a.new, section: a.section, pairs: a.pairs });
     }
     if (t.dataset.open) return openVideo(t.dataset.open);
     if (t.dataset.tab) { tab = t.dataset.tab; return renderTab(); }
@@ -500,6 +531,11 @@
   });
   $('#m-close').addEventListener('click', closeModal);
   $('#dz-doc').addEventListener('change', (e) => { if (e.target.value) bindDz(e.target.value); });
+  $('#dz-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) attachFile(f); });
+  const panel = $('#dz-panel');
+  panel.addEventListener('dragover', (e) => { if (dzId && cfg.summary && e.dataTransfer.types.includes('Files')) { e.preventDefault(); panel.classList.add('drop'); } });
+  panel.addEventListener('dragleave', (e) => { if (!panel.contains(e.relatedTarget)) panel.classList.remove('drop'); });
+  panel.addEventListener('drop', (e) => { panel.classList.remove('drop'); if (!dzId || !cfg.summary) return; e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) attachFile(f); });
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 
   const drop = $('#drop'), input = $('#file');
