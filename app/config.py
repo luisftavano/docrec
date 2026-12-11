@@ -24,8 +24,8 @@ WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")  # tiny, base, small, m
 #    Se a transcrição já usa a Groq, a mesma chave serve (LLM_API_KEY vazio).
 # LLM_PROVIDER: auto (padrão) | anthropic | openai | none
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-# documentos (gerar, refazer seção, encurtar): Sonnet, bom e mais barato que o Opus
-ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+# documentos (gerar, refazer seção, encurtar): Haiku, o mais barato (troque por claude-sonnet-5-5 se quiser mais qualidade)
+ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5")
 # chat do Doczin: Haiku, o mais barato
 ANTHROPIC_CHAT_MODEL = os.environ.get("ANTHROPIC_CHAT_MODEL", "claude-haiku-5-5")
 # esforço do raciocínio do Claude: low | medium | high | xhigh | max

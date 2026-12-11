@@ -99,7 +99,7 @@ def _anthropic():
 def _ask_anthropic(prompt: str, max_tokens: int, system: str | None = None, messages: list | None = None,
                    chat: bool = False) -> str:
     """Pede ao Claude. O raciocínio conta no limite de tokens, por isso a folga e o streaming.
-    chat=True usa o modelo barato do chat (Haiku); o resto usa o modelo dos documentos (Sonnet)."""
+    chat=True usa o modelo barato do chat (Haiku); o resto usa o modelo dos documentos (ANTHROPIC_MODEL)."""
     import anthropic
     model = config.ANTHROPIC_CHAT_MODEL if chat else config.ANTHROPIC_MODEL
     effort = config.ANTHROPIC_CHAT_EFFORT if chat else config.ANTHROPIC_EFFORT
