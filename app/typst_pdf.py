@@ -263,8 +263,9 @@ def _shot(src: Path, dest: Path, t: float, avail_mm: float, tidy: bool) -> dict 
     return {"path": dest.name, "t": fmt_time(t), "w_mm": round(width, 1)}
 
 
-def build(vdir: Path, doc: dict, b: dict, ui: dict, pretty_date: str) -> bytes:
-    """Monta o PDF de um documento com relatório da IA. Lança exceção se algo falhar."""
+def build(vdir: Path, doc: dict, b: dict, ui: dict, pretty_date: str,
+          fmt: str = "pdf", ppi: float | None = None):
+    """Monta o PDF de um documento com relatório da IA (ou as páginas em PNG, para a prévia). Lança exceção se algo falhar."""
     import typst
 
     report = doc["report"]
@@ -348,5 +349,5 @@ def build(vdir: Path, doc: dict, b: dict, ui: dict, pretty_date: str) -> bytes:
         (root / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         (root / "main.typ").write_text(TEMPLATE, encoding="utf-8")
         fonts = [str(root / "fonts")] if (root / "fonts").is_dir() else []
-        return typst.compile(str(root / "main.typ"), root=str(root), font_paths=fonts,
+        return typst.compile(str(root / "main.typ"), root=str(root), font_paths=fonts, format=fmt, ppi=ppi,
                              timestamp=int(doc.get("generated", datetime.now()).timestamp()))

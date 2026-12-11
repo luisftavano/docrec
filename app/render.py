@@ -5,6 +5,7 @@ import html as htmllib
 import json
 import logging
 import re
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -512,4 +513,51 @@ def preview_html(b: dict) -> str:
                     "creation_time": ""},
            "language": "pt" if pt else "en", "segments": [], "summary": "", "warnings": [], "frames": [],
            "report": rep, "generated": datetime.now()}
+    if typst_pdf.available():
+        try:
+            return _typst_preview(doc, b)
+        except Exception as e:  # noqa: BLE001 - se o Typst falhar, mostra a prévia antiga
+            log.warning("prévia em Typst falhou: %s", e)
     return build_html(doc, b, for_pdf=False, preview=True)
+
+
+def _sample_png(c: dict, n: int, dest: Path) -> None:
+    """Um print de exemplo (tela falsa nas cores da marca) para a prévia."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (1280, 720), c["background"])
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 1280, 56], fill=c["primary"])
+    d.rectangle([0, 56, 230, 720], fill=c["secondary"])
+    for i in range(6):
+        d.rounded_rectangle([24, 90 + i * 52, 206, 122 + i * 52], 6, fill=c["background"])
+    d.rounded_rectangle([280, 100, 1220, 300], 12, outline=c["secondary"], width=3)
+    d.rounded_rectangle([280, 340, 720, 400], 10, fill=c["accent"] if n % 2 == 0 else c["primary"])
+    for i in range(4):
+        d.rounded_rectangle([300, 130 + i * 40, 900 - i * 90, 150 + i * 40], 5, fill=c["secondary"])
+    im.save(dest, "PNG")
+
+
+def _typst_preview(doc: dict, b: dict) -> str:
+    """Prévia igual ao PDF de verdade: monta o manual no Typst com dados de exemplo e mostra as páginas como imagens."""
+    lang = b["writing"]["language"]
+    with tempfile.TemporaryDirectory(prefix="docrec-preview-") as tmp:
+        vdir = Path(tmp)
+        rep = json.loads(json.dumps(doc["report"]))
+        k = 0
+        for sec in rep["secoes"]:
+            sec.pop("_imgs", None)
+            passos = []
+            for p in sec.get("passos", []):
+                _sample_png(b["colors"], k, vdir / f"ex{k}.png")
+                passos.append({"texto": p, "inicio": sec["inicio"] + 30 * k, "img": f"ex{k}.png", "img_t": sec["inicio"] + 30 * k})
+                k += 1
+            sec["passos"] = passos
+        pages = typst_pdf.build(vdir, {**doc, "report": rep}, b, UI[lang], _pretty_date(lang, doc["generated"]),
+                                fmt="png", ppi=110)
+    if isinstance(pages, (bytes, bytearray)):
+        pages = [pages]
+    imgs = "".join(f'<img alt="" src="data:image/png;base64,{base64.b64encode(p).decode()}">' for p in pages)
+    return ('<!doctype html><html><head><meta charset="utf-8"><style>'
+            'html,body{margin:0;background:#e9ebf1}body{padding:14px;display:flex;flex-direction:column;gap:14px;align-items:center}'
+            'img{width:100%;max-width:820px;height:auto;background:#fff;box-shadow:0 2px 10px rgba(15,23,42,.18);border-radius:2px}'
+            '</style></head><body>' + imgs + '</body></html>')
