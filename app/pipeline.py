@@ -120,6 +120,8 @@ def _process(video_id: str, row) -> None:
     if reuse:
         tj = json.loads((vdir / "transcript.json").read_text(encoding="utf-8"))
         segments, language = tj.get("segments", []), tj.get("language", "")
+        if segments:
+            segments, language = transcribe.clean(segments, language)
         if (vdir / "frames.json").exists():
             frames = json.loads((vdir / "frames.json").read_text(encoding="utf-8"))
 
@@ -137,6 +139,8 @@ def _process(video_id: str, row) -> None:
         except MediaError as e:
             warnings.append(f"Transcrição falhou: {e}")
         prog.finish_step()
+        if segments:
+            segments, language = transcribe.clean(segments, language)
         if not segments and not warnings:
             warnings.append("Nenhuma fala foi detectada no áudio.")
 
