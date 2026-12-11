@@ -62,11 +62,8 @@ def clean(raw: dict) -> dict:
     """Valida e normaliza um perfil vindo do navegador."""
     b = _merge(DEFAULT, raw if isinstance(raw, dict) else {})
     b["company"] = str(b["company"] or "")[:120].strip()
-    for k, v in b["colors"].items():
-        if not isinstance(v, str) or not HEX.match(v):
-            b["colors"][k] = DEFAULT["colors"][k]
-        else:
-            b["colors"][k] = v.lower()
+    # Cores fixas: o DocRec segue só o padrão Libercon, sem escolha de paleta.
+    b["colors"] = dict(DEFAULT["colors"])
     for slot in ("heading", "body"):
         f = b["fonts"][slot]
         if f.get("source") == "upload" and f.get("file") and (BRAND_DIR / str(f["file"])).is_file():

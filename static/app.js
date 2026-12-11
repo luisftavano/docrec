@@ -554,22 +554,11 @@
 
 
   // ------------------------------------------------------------ estilo da documentação
-  const PRESETS = [
-    ['Libercon', ['#084975', '#0a2238', '#e02926', '#ffffff', '#1d2330', '#5b6b7c']],
-    ['Azul corporativo', ['#0b5394', '#1f2937', '#f59e0b', '#ffffff', '#1f2937', '#6b7280']],
-    ['Engenharia', ['#d9480f', '#262b33', '#fab005', '#ffffff', '#262b33', '#6b7280']],
-    ['Verde sóbrio', ['#1b7f5c', '#1c2b27', '#c9a227', '#ffffff', '#1c2b27', '#5f6f69']],
-    ['Grafite', ['#374151', '#111827', '#9ca3af', '#ffffff', '#111827', '#6b7280']],
-  ];
-  const COLOR_KEYS = [['primary', 'Primária (capa e títulos de seção)'], ['secondary', 'Secundária (título do documento)'], ['accent', 'Destaque (linhas e detalhes)'],
-    ['background', 'Fundo da página'], ['text', 'Texto'], ['muted', 'Texto secundário']];
   let brand = null, fontList = [], brandDefaults = null, savedJson = '', stylePartsBuilt = false, previewSeq = 0, previewTimer, dirtyTimer;
   const HEX = /^#[0-9a-fA-F]{6}$/;
 
   function buildStyleParts() {
     if (stylePartsBuilt) return; stylePartsBuilt = true;
-    $('#st-presets').innerHTML = PRESETS.map(([n, c], i) => `<button type="button" class="preset" data-preset="${i}"><i>${c.slice(0, 3).map((x) => `<b style="background:${x}"></b>`).join('')}</i>${esc(n)}</button>`).join('');
-    $('#st-colors').innerHTML = COLOR_KEYS.map(([k, l]) => `<div class="color"><span>${esc(l)}</span><input type="color" data-color="${k}" aria-label="${esc(l)}"><input type="text" data-hex="${k}" maxlength="7" spellcheck="false"></div>`).join('');
     for (const slot of ['heading', 'body']) {
       $('#st-font-' + slot).innerHTML = `<span class="lab">Fonte do ${slot === 'heading' ? 'título' : 'texto'}</span>
         <select data-font="${slot}">${fontList.map((f) => `<option value="${esc(f.key)}">${esc(f.label)}</option>`).join('')}<option value="__upload__" disabled>Fonte da empresa (arquivo enviado)</option></select>
@@ -594,10 +583,6 @@
 
   function fillForm(b) {
     $('#st-company').value = b.company;
-    for (const [k] of COLOR_KEYS) {
-      document.querySelector(`[data-color="${k}"]`).value = b.colors[k];
-      document.querySelector(`[data-hex="${k}"]`).value = b.colors[k];
-    }
     $('#st-page').value = b.layout.page; $('#st-fpr').value = String(b.layout.frames_per_row);
     $('#st-cover').checked = b.layout.cover; $('#st-doczin').checked = b.layout.doczin; $('#st-footer').value = b.layout.footer;
     document.querySelectorAll('[data-show]').forEach((el) => { el.checked = !!b.layout.show[el.dataset.show]; });
@@ -614,12 +599,10 @@
   }
 
   function readBrand() {
-    const colors = {};
-    for (const [k] of COLOR_KEYS) { const v = document.querySelector(`[data-hex="${k}"]`).value.trim(); colors[k] = HEX.test(v) ? v.toLowerCase() : brand.colors[k]; }
     const show = {}; document.querySelectorAll('[data-show]').forEach((el) => { show[el.dataset.show] = el.checked; });
     const sections = {}; document.querySelectorAll('[data-sec]').forEach((el) => { sections[el.dataset.sec] = el.checked; });
     return {
-      company: $('#st-company').value, logo: brand.logo, colors,
+      company: $('#st-company').value, logo: brand.logo, colors: brand.colors,
       fonts: { heading: readFont('heading'), body: readFont('body') },
       layout: { page: $('#st-page').value, cover: $('#st-cover').checked, doczin: $('#st-doczin').checked, footer: $('#st-footer').value, frames_per_row: Number($('#st-fpr').value), show },
       writing: { language: $('#st-lang').value, tone: $('#st-tone').value, detail: $('#st-detail').value, sections, instructions: $('#st-instr').value, vocabulary: $('#st-vocab').value },
@@ -689,8 +672,6 @@
   const form = $('#style-form');
   form.addEventListener('input', (e) => {
     const t = e.target;
-    if (t.dataset.color) document.querySelector(`[data-hex="${t.dataset.color}"]`).value = t.value;
-    if (t.dataset.hex && HEX.test(t.value.trim())) document.querySelector(`[data-color="${t.dataset.hex}"]`).value = t.value.trim();
     onStyleChange();
   });
   form.addEventListener('change', (e) => {
@@ -700,12 +681,9 @@
     onStyleChange();
   });
   form.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-preset],[data-font-del],#st-logo-del,#st-reset,#st-apply');
+    const t = e.target.closest('[data-font-del],#st-logo-del,#st-reset,#st-apply');
     if (!t) return;
-    if (t.dataset.preset !== undefined) {
-      PRESETS[Number(t.dataset.preset)][1].forEach((c, i) => { const k = COLOR_KEYS[i][0]; document.querySelector(`[data-color="${k}"]`).value = c; document.querySelector(`[data-hex="${k}"]`).value = c; });
-      onStyleChange();
-    } else if (t.dataset.fontDel) removeAsset(`/api/brand/font/${t.dataset.fontDel}`);
+    if (t.dataset.fontDel) removeAsset(`/api/brand/font/${t.dataset.fontDel}`);
     else if (t.id === 'st-logo-del') removeAsset('/api/brand/logo');
     else if (t.id === 'st-reset') { if (confirm('Voltar todas as opções de estilo para o padrão? (Só vale depois de salvar.)')) { const keep = { logo: brand.logo, fonts: brand.fonts }; brand = { ...brandDefaults, ...keep }; fillForm({ ...brandDefaults, logo: keep.logo, fonts: keep.fonts }); onStyleChange(); } }
     else if (t.id === 'st-apply') applyToAll();
