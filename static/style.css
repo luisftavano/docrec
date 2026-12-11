@@ -324,7 +324,7 @@ h1, h2, h3, .page-title, .m-title, .label, legend { font-family: var(--head); }
   border-left: 2px solid #000; border-bottom: 2px solid #000; }
 .logo-rec { display: inline-block; }
 .logo-c { position: relative; display: inline-block; }
-.logo-c::after { content: ""; position: absolute; left: 50%; top: 61%; width: .2em; height: .2em; border-radius: 50%; background: var(--rec); transform: translate(-50%, -50%); animation: rec 1.6s ease-in-out infinite; }
+.logo-c::after { content: ""; position: absolute; left: 45%; top: 61%; width: .2em; height: .2em; border-radius: 50%; background: var(--rec); transform: translate(-50%, -50%); animation: rec 1.6s ease-in-out infinite; }
 @keyframes rec { 50% { opacity: .35; } }
 .logo.big { font-size: 44px; gap: 12px; }
 .logo.big .logo-paper { filter: drop-shadow(4px 4px 0 #000); }
