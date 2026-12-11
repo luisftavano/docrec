@@ -310,9 +310,8 @@ label.btn { display: inline-flex; }
 h1, h2, h3, .page-title, .m-title, .label, legend { font-family: var(--head); }
 .top { background: var(--bg); backdrop-filter: none; border-bottom: 2px solid var(--ink); }
 .brand { gap: 12px; }
-/* logo do DocRec no lado superior direito, antes da Libercon */
-.brand.right { margin-left: auto; }
-.brand.right + .client { margin-left: 0; }
+/* topo de ponta a ponta: logo do DocRec no extremo esquerdo, Libercon no extremo direito */
+.top-in { padding: 0 28px; }
 .client { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .client::before { content: ""; width: 2px; height: 28px; background: var(--ink); }
 .client img { display: block; height: 22px; width: auto; }
@@ -452,7 +451,7 @@ mark { border-radius: 0; }
   .nav a { padding: 6px 8px; }
   .hero h1 { font-size: 28px; }
   .logo { font-size: 18px; }
-  .client img { height: 16px; } .top-in { gap: 14px; } .hero img { width: 72px; height: 72px; }
+  .client img { height: 16px; } .top-in { gap: 14px; padding: 0 14px; } .hero img { width: 72px; height: 72px; }
   .dz-panel { left: 10px; right: 10px; width: auto; bottom: 92px; height: calc(100vh - 110px); }
   .dz-fab { right: 16px; bottom: 16px; }
 }
