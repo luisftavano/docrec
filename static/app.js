@@ -11,7 +11,7 @@
   const dzUrl = (state, size = 28, color = (state === 'working' ? DZ_BUSY : DZ)) => `/doczin.svg?state=${state}&size=${size}&color=${color}`;
   let mascotState = 'happy';
   let dragging = false;
-  function setMascot(state) { if (state !== mascotState) { mascotState = state; $('#mascot').src = dzUrl(state, 28); } }
+  function setMascot(state) { if (state !== mascotState) { mascotState = state; const m = $('#mascot'); if (m) m.src = dzUrl(state, 28); } }
   const DOC_IC = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
   function updateMascot() {
     const up = uploads.filter((u) => u.status === 'up').length;
@@ -701,12 +701,13 @@
   window.addEventListener('hashchange', route);
 
   // ------------------------------------------------------------ entrada do Doczin
-  // Na primeira abertura da aba, o Doczin cai balançando como uma folha de papel e pousa no lugar do logo.
+  // Na primeira abertura da aba, o Doczin cai balançando como uma folha de papel e pousa no canto, no botão do chat.
   function intro() {
     let seen = false;
     try { seen = sessionStorage.getItem('docrec-intro') === '1'; sessionStorage.setItem('docrec-intro', '1'); } catch { /* sem storage */ }
     if (seen || !document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const box = $('#intro'), img = $('#intro-img'), logo = $('#mascot');
+    const box = $('#intro'), img = $('#intro-img'), logo = $('#mascot') || $('.dz-fab img');
+    if (!box || !img || !logo) return;
     box.hidden = false; logo.style.visibility = 'hidden';
     const vh = innerHeight;
     const fall = img.animate([
