@@ -170,7 +170,7 @@
     $('#empty').hidden = videos.length > 0;
     $('#empty-text').textContent = query ? 'Nada encontrado para essa busca.' : 'Nenhum documento ainda. Envie a primeira gravação acima.';
     $('#empty-img').src = dzUrl(query ? 'sad' : 'sleep', 64, 'a1a1aa');
-    $('#list').innerHTML = videos.map((v) => `
+    const html = videos.map((v) => `
       <div class="row" data-open="${v.id}" tabindex="0">
         <div><div class="title">${esc(v.name)}</div>
           <div class="sub">${fmtBytes(v.size)}${v.duration ? ' · ' + fmtTime(v.duration) : ''}${v.language ? ' · ' + esc(v.language) : ''}</div></div>
@@ -180,8 +180,10 @@
         ${v.warning && v.status === 'done' ? `<div class="snip warn">${esc(v.warning)}</div>` : ''}
         ${v.snippet ? `<div class="snip">${snippet(v.snippet)}</div>` : ''}
       </div>`).join('');
+    if (html !== lastListHtml) { $('#list').innerHTML = html; lastListHtml = html; }
     updateMascot();
   }
+  let lastListHtml = null;
 
   // ------------------------------------------------------------ detalhe
   const md = (text) => {
