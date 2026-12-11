@@ -14,27 +14,27 @@ from .media import fmt_time
 
 PAGE_MM = {"A4": (210, 297), "Letter": (215.9, 279.4)}
 UI = {
-    "pt-BR": {"doc": "Documentação de vídeo", "meta": "Ficha técnica", "summary": "Resumo", "transcript": "Transcrição",
+    "pt-BR": {"doc": "Documentação de vídeo", "meta": "Ficha técnica", "summary": "Visão geral", "transcript": "Transcrição",
               "frames": "Quadros", "duration": "Duração", "format": "Formato", "resolution": "Resolução",
               "fps": "Quadros por segundo", "language": "Idioma falado", "recorded": "Gravado em", "audio_only": "somente áudio",
               "page": "Página", "of": "de", "warnings": "Avisos", "generated": "Gerado em", "time": "Tempo", "text": "Fala",
-              "key": "Pontos-chave", "steps": "Passo a passo", "step": "Passo", "decisions": "Decisões", "actions": "Ações e pendências",
+              "origin": "Origem", "source": "Gravação", "key": "Pontos de atenção", "steps": "Passo a passo", "step": "Passo", "decisions": "Decisões", "actions": "Ações e pendências",
               "glossary": "Glossário", "goal": "Objetivo deste documento", "at": "no vídeo", "kinds": {
                   "geral": "Documentação de vídeo", "aula": "Documentação de aula", "reuniao": "Ata de reunião",
                   "treinamento": "Material de treinamento"}},
-    "en": {"doc": "Video documentation", "meta": "Technical details", "summary": "Summary", "transcript": "Transcript",
+    "en": {"doc": "Video documentation", "meta": "Technical details", "summary": "Overview", "transcript": "Transcript",
            "frames": "Frames", "duration": "Duration", "format": "Format", "resolution": "Resolution",
            "fps": "Frames per second", "language": "Spoken language", "recorded": "Recorded on", "audio_only": "audio only",
            "page": "Page", "of": "of", "warnings": "Notices", "generated": "Generated on", "time": "Time", "text": "Speech",
-           "key": "Key points", "steps": "Step by step", "step": "Step", "decisions": "Decisions", "actions": "Actions and open items",
+           "origin": "Source", "source": "Recording", "key": "Points to note", "steps": "Step by step", "step": "Step", "decisions": "Decisions", "actions": "Actions and open items",
            "glossary": "Glossary", "goal": "Purpose of this document", "at": "in the video", "kinds": {
                "geral": "Video documentation", "aula": "Lesson notes", "reuniao": "Meeting minutes",
                "treinamento": "Training material"}},
-    "es": {"doc": "Documentación de video", "meta": "Ficha técnica", "summary": "Resumen", "transcript": "Transcripción",
+    "es": {"doc": "Documentación de video", "meta": "Ficha técnica", "summary": "Visión general", "transcript": "Transcripción",
            "frames": "Cuadros", "duration": "Duración", "format": "Formato", "resolution": "Resolución",
            "fps": "Cuadros por segundo", "language": "Idioma hablado", "recorded": "Grabado el", "audio_only": "solo audio",
            "page": "Página", "of": "de", "warnings": "Avisos", "generated": "Generado el", "time": "Tiempo", "text": "Habla",
-           "key": "Puntos clave", "steps": "Paso a paso", "step": "Paso", "decisions": "Decisiones", "actions": "Acciones y pendientes",
+           "origin": "Origen", "source": "Grabación", "key": "Puntos de atención", "steps": "Paso a paso", "step": "Paso", "decisions": "Decisiones", "actions": "Acciones y pendientes",
            "glossary": "Glosario", "goal": "Objetivo de este documento", "at": "en el video", "kinds": {
                "geral": "Documentación de video", "aula": "Apuntes de clase", "reuniao": "Acta de reunión",
                "treinamento": "Material de capacitación"}},
@@ -242,15 +242,19 @@ body{{padding:14px 0;background:#e9ebf0}}
         sections.append(f'<div class="notice"><strong>{esc(t["warnings"])}:</strong> {esc(" ".join(doc["warnings"]))}</div>')
 
     def meta_table() -> str:
-        res = f"{meta['width']}×{meta['height']}" if meta.get("has_video") else t["audio_only"]
-        rows = [(t["duration"], fmt_time(meta["duration"])), (t["format"], meta.get("container", "")), (t["resolution"], res)]
-        if meta.get("has_video") and meta.get("fps"):
-            rows.append((t["fps"], meta["fps"]))
-        if doc.get("language"):
-            rows.append((t["language"], doc["language"]))
+        # Com o documento da IA, só o que serve de referência (de onde veio o conteúdo), sem dados técnicos do arquivo.
+        if report:
+            rows = [(t["source"], doc.get("name") or ""), (t["duration"], fmt_time(meta["duration"]))]
+        else:
+            res = f"{meta['width']}×{meta['height']}" if meta.get("has_video") else t["audio_only"]
+            rows = [(t["duration"], fmt_time(meta["duration"])), (t["format"], meta.get("container", "")), (t["resolution"], res)]
+            if meta.get("has_video") and meta.get("fps"):
+                rows.append((t["fps"], meta["fps"]))
+            if doc.get("language"):
+                rows.append((t["language"], doc["language"]))
         if meta.get("creation_time"):
             rows.append((t["recorded"], meta["creation_time"]))
-        return f'<h2>{esc(t["meta"])}</h2><table class="meta">' + "".join(
+        return f'<h2>{esc(t["origin"] if report else t["meta"])}</h2><table class="meta">' + "".join(
             f"<tr><td>{esc(k)}</td><td>{esc(v)}</td></tr>" for k, v in rows) + "</table>"
 
     def transcript_table() -> str:
@@ -258,8 +262,6 @@ body{{padding:14px 0;background:#e9ebf0}}
             f"<tr><td>{fmt_time(s['start'])}</td><td>{esc(s['text'])}</td></tr>" for s in doc["segments"]) + "</table>"
 
     if report and lay["show"]["summary"]:
-        if report.get("contexto"):
-            sections.append(f'<div class="goal"><b>{esc(t["goal"])}:</b> {esc(report["contexto"][:600])}</div>')
         if report.get("resumo"):
             sections.append(f'<h2>{esc(t["summary"])}</h2>' + "".join(f"<p>{esc(p)}</p>" for p in report["resumo"].split("\n") if p.strip()))
         if report.get("pontos_chave"):
@@ -284,9 +286,6 @@ body{{padding:14px 0;background:#e9ebf0}}
         for key, label in (("decisoes", "decisions"), ("acoes", "actions")):
             if report.get(key):
                 sections.append(f'<h2>{esc(t[label])}</h2><ul>' + "".join(f"<li>{esc(p)}</li>" for p in report[key]) + "</ul>")
-        if report.get("glossario"):
-            sections.append(f'<h2>{esc(t["glossary"])}</h2><dl class="gl">' + "".join(
-                f"<dt>{esc(g['termo'])}</dt><dd>{esc(g['definicao'])}</dd>" for g in report["glossario"]) + "</dl>")
         if lay["show"]["metadata"]:
             sections.append(meta_table())
         if lay["show"]["transcript"] and doc.get("segments"):

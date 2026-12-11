@@ -2,7 +2,7 @@
 
 A transcrição é lida por partes (anotações) e depois condensada num relatório em JSON:
   {titulo, resumo, pontos_chave[], secoes[{titulo, inicio(s), fim(s), pontos[], passos[]}],
-   decisoes[], acoes[], glossario[{termo, definicao}]}
+   decisoes[], acoes[]}  (sem glossário: o usuário achou enfeite)
 Os prints do vídeo são encaixados em cada seção pelo render, usando o horário de início/fim.
 """
 import json
@@ -21,9 +21,9 @@ LANGS = {"pt-BR": "português do Brasil", "en": "inglês", "es": "espanhol"}
 TONES = {"formal": "tom formal e técnico", "neutro": "tom neutro e claro",
          "descontraido": "tom leve e direto, sem gírias"}
 DETAILS = {
-    "curto": "Seja enxuto: 3 a 6 seções, 2 a 4 pontos por seção, 4 a 6 pontos-chave.",
-    "medio": "Nível médio: 5 a 10 seções, 3 a 6 pontos por seção, 5 a 8 pontos-chave.",
-    "detalhado": "Seja detalhado: 8 a 16 seções, 4 a 8 pontos por seção explicando bem cada assunto, 6 a 10 pontos-chave.",
+    "curto": "Seja enxuto: 3 a 6 seções, 2 a 4 pontos por seção.",
+    "medio": "Nível médio: 5 a 10 seções, 3 a 6 pontos por seção.",
+    "detalhado": "Seja detalhado: 8 a 16 seções, 4 a 8 pontos por seção explicando bem cada assunto.",
 }
 DOC_TYPES = {
     "geral": ("um vídeo", "Documente o conteúdo: o que foi apresentado e explicado, em ordem."),
@@ -38,7 +38,7 @@ LONG_LIMIT = {"anthropic": 90_000, "openai": 14_000}
 CHUNK_CHARS = {"anthropic": 40_000, "openai": 9_000}
 # Tamanho máximo das anotações no passo final. Na Groq grátis o limite por minuto conta
 # entrada + max_tokens, então o pedido final precisa caber em ~10 mil tokens.
-FINAL_CHARS = {"anthropic": 60_000, "openai": 14_000}
+FINAL_CHARS = {"anthropic": 60_000, "openai": 13_000}
 FINAL_TOKENS = {"anthropic": 5000, "openai": 3000}
 # Modelo de texto padrão na Groq (o llama-3.3-70b-versatile foi desligado em 2026).
 GROQ_FALLBACK_MODEL = "openai/gpt-oss-120b"
@@ -172,8 +172,6 @@ def _style(writing: dict | None) -> str:
     sec = w.get("sections") or {}
     if sec.get("decisoes") is False:
         parts.append('Deixe "decisoes" e "acoes" como listas vazias.')
-    if sec.get("termos") is False:
-        parts.append('Deixe "glossario" como lista vazia.')
     vocab = [t.strip() for t in re.split(r"[,;\n]+", w.get("vocabulary") or "") if t.strip()]
     if vocab:
         parts.append("Grafia correta de nomes e termos da empresa (use exatamente assim): " + ", ".join(vocab) + ".")
@@ -193,7 +191,14 @@ def _intro(doc_type: str, context: str) -> str:
 
 TRANSCRIPT_NOTE = """A transcrição é automática e tem erros de reconhecimento: palavras trocadas por outras de som parecido,
 nomes de sistemas e telas escritos errado (ex.: "TOTS" ou "TOC" no lugar de "TOTVS"). Corrija pelo contexto e escreva
-os nomes do jeito certo; quando uma palavra não fizer sentido e não der para saber qual é, deixe-a de fora."""
+os nomes do jeito certo. Quando um nome de tela, campo ou valor que importa não der para entender, escreva
+"(não ficou claro no vídeo)" no lugar dele, em vez de adivinhar."""
+
+WRITING_RULES = """Como escrever: o documento deve parecer escrito por um analista da empresa, num padrão sóbrio de manual
+interno. Frases diretas e impessoais. Sem adjetivos de propaganda ("poderoso", "essencial", "fundamental"), sem frases de
+enchimento ("Neste documento veremos", "É importante destacar", "Em resumo"), sem exclamações e sem emojis.
+Escreva só o que foi dito ou mostrado no vídeo. Não complete com o que você sabe sobre o sistema por fora, não suponha
+valores, nomes ou motivos. Se o vídeo deixou algo em aberto, diga isso em uma frase em vez de preencher."""
 
 STEP_RULES = """Quando o vídeo mostra como usar um sistema ou ferramenta (telas, menus, botões, campos, filtros), registre
 CADA ação em "passos", na ordem em que é feita, com o horário [hh:mm:ss] em que aparece na fala. Escreva cada passo como
@@ -204,7 +209,7 @@ uma ordem curta e concreta que a pessoa consiga seguir sozinha, com o nome do me
 MAP_RULES = """Cada tópico é um assunto distinto. "pontos" registra O QUE FOI EXPLICADO, de forma concreta e autossuficiente
 (conceitos, regras, exemplos, números, nomes de telas/campos/ferramentas), em frases completas escritas por você, não
 trechos soltos da fala. Ignore cumprimentos, conversa paralela (quem compartilha a tela, links por WhatsApp, áudio
-falhando) e falhas técnicas. Não invente nada que não esteja na transcrição.\n""" + STEP_RULES + "\n" + TRANSCRIPT_NOTE
+falhando) e falhas técnicas. Não invente nada que não esteja na transcrição.\n""" + STEP_RULES + "\n" + TRANSCRIPT_NOTE + "\n" + WRITING_RULES
 
 
 def _map_prompt(doc_type: str, context: str, part: str) -> str:
@@ -213,22 +218,22 @@ def _map_prompt(doc_type: str, context: str, part: str) -> str:
             "Responda SOMENTE um JSON neste formato:\n"
             '{"topicos":[{"titulo":"...","inicio":"hh:mm:ss","pontos":["..."],'
             '"passos":[{"texto":"...","inicio":"hh:mm:ss"}]}],'
-            '"decisoes":["..."],"acoes":["..."],"termos":[{"termo":"...","definicao":"..."}]}\n'
+            '"decisoes":["..."],"acoes":["..."]}\n'
             '("passos" só quando alguém mostra como fazer algo; senão lista vazia.)\n' + MAP_RULES +
             f"\n\nTRANSCRIÇÃO (parte):\n{part}")
 
 
-FINAL_SCHEMA = ('{"titulo":"título curto e claro do documento","resumo":"1 a 3 parágrafos curtos com o sentido geral",'
+FINAL_SCHEMA = ('{"titulo":"título curto e claro do documento","resumo":"um parágrafo de 2 a 4 frases: o que o vídeo ensina ou trata",'
                 '"pontos_chave":["..."],'
                 '"secoes":[{"titulo":"...","inicio":"hh:mm:ss","pontos":["explicação concreta..."],'
                 '"passos":[{"texto":"...","inicio":"hh:mm:ss"}]}],'
-                '"decisoes":["..."],"acoes":["..."],"glossario":[{"termo":"...","definicao":"..."}]}')
+                '"decisoes":["..."],"acoes":["..."]}')
 # Partindo das anotações, os passos já vêm prontos (com horário) e são encaixados nas seções pelo horário;
 # o modelo só organiza as seções, o que cabe no limite de tokens da Groq grátis.
-FINAL_SCHEMA_NOTES = ('{"titulo":"título curto e claro do documento","resumo":"1 a 3 parágrafos curtos com o sentido geral",'
+FINAL_SCHEMA_NOTES = ('{"titulo":"título curto e claro do documento","resumo":"um parágrafo de 2 a 4 frases: o que o vídeo ensina ou trata",'
                       '"pontos_chave":["..."],'
                       '"secoes":[{"titulo":"...","inicio":"hh:mm:ss","pontos":["..."]}],'
-                      '"decisoes":["..."],"acoes":["..."],"glossario":[{"termo":"...","definicao":"..."}]}')
+                      '"decisoes":["..."],"acoes":["..."]}')
 
 
 def _final_prompt(doc_type: str, context: str, writing: dict | None, name: str, duration: float,
@@ -251,8 +256,12 @@ def _final_prompt(doc_type: str, context: str, writing: dict | None, name: str, 
             "envio de links, problemas de áudio).\n"
             '- Títulos de seção dizem a tarefa ou o assunto, ex.: "Cadastrar um equipamento no grupo certo".\n'
             '- "pontos" explica o que foi dito naquela seção, de modo que o leitor aprenda sem ver o vídeo.\n' + steps +
-            '- "pontos_chave" são as ideias mais importantes do vídeo inteiro.\n'
+            '- "pontos_chave": no máximo 5 regras ou cuidados que valem para o vídeo inteiro e foram ditos com clareza. '
+            'Não repita o resumo nem os títulos. Se não houver, lista vazia.\n'
+            '- "decisoes" e "acoes": só o que foi decidido ou combinado de forma explícita (quem faz o quê). Num '
+            'treinamento isso costuma não existir; então as listas ficam vazias.\n'
             "- Use só o que consta no material; se algo não foi dito, não invente. Listas sem conteúdo ficam vazias.\n"
+            "- " + WRITING_RULES.replace("\n", " ") + "\n"
             "- " + TRANSCRIPT_NOTE.replace("\n", " ") + "\n"
             f"\nArquivo: {name}\nDuração: {fmt_time(duration)}\n\n{what}:\n{material}")
 
@@ -325,7 +334,7 @@ def normalize(raw: dict, duration: float, name: str) -> dict:
             "resumo": str(raw.get("resumo") or "").strip(),
             "pontos_chave": _strs(raw.get("pontos_chave")),
             "secoes": secs, "decisoes": _strs(raw.get("decisoes")), "acoes": _strs(raw.get("acoes")),
-            "glossario": _terms(raw.get("glossario") or raw.get("termos"))}
+            "glossario": []}
 
 
 def _from_notes(notes: dict, duration: float, name: str) -> dict:
@@ -334,7 +343,7 @@ def _from_notes(notes: dict, duration: float, name: str) -> dict:
     raw = {"titulo": name, "resumo": " ".join(first[:3]),
            "pontos_chave": [t["titulo"] for t in notes["topicos"][:8]],
            "secoes": notes["topicos"], "decisoes": notes["decisoes"], "acoes": notes["acoes"],
-           "glossario": notes["termos"]}
+           "glossario": []}
     return normalize(raw, duration, name)
 
 
@@ -385,8 +394,6 @@ def _notes_material(notes: dict, per_topic: int | None) -> str:
         extra += "\nDecisões citadas:\n" + "\n".join(f"- {x}" for x in notes["decisoes"][:n])
     if notes["acoes"]:
         extra += "\nAções citadas:\n" + "\n".join(f"- {x}" for x in notes["acoes"][:n])
-    if notes["termos"]:
-        extra += "\nTermos citados:\n" + "\n".join(f"- {t['termo']}: {t['definicao']}" for t in notes["termos"][:n])
     return "\n\n".join(compact) + extra
 
 
@@ -456,6 +463,4 @@ def to_markdown(rep: dict) -> str:
         out += ["## Decisões"] + [f"- {p}" for p in rep["decisoes"]] + [""]
     if rep.get("acoes"):
         out += ["## Ações e pendências"] + [f"- {p}" for p in rep["acoes"]] + [""]
-    if rep.get("glossario"):
-        out += ["## Glossário"] + [f"- **{t['termo']}**: {t['definicao']}" for t in rep["glossario"]] + [""]
     return "\n".join(out).strip() + "\n"
