@@ -319,8 +319,8 @@ def video_detail(vid: str):
         playable = "compressed.mp4"
     elif original and original.suffix.lower() in config.BROWSER_PLAYABLE:
         playable = original.name
-    elif original is None and (vdir / "audio.mp3").exists():
-        playable = "audio.mp3"  # original apagado e sem mp4: ainda dá para ouvir e pular pelos horários
+    elif (vdir / "audio.mp3").exists():
+        playable = "audio.mp3"  # sem mp4 (áudio em formato que o navegador não toca, ou original apagado)
     segments, frames = [], []
     if (vdir / "transcript.json").exists():
         segments = json.loads((vdir / "transcript.json").read_text(encoding="utf-8")).get("segments", [])
