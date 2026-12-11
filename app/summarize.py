@@ -78,7 +78,7 @@ def available() -> bool:
 def describe() -> str:
     p = provider()
     if p == "anthropic":
-        return f"Claude ({config.ANTHROPIC_MODEL})"
+        return f"Claude ({config.ANTHROPIC_MODEL}; chat: {config.ANTHROPIC_CHAT_MODEL})"
     if p == "openai":
         base, _, model = _openai_settings()
         return f"{model} ({'Groq' if 'groq.com' in base else base})"
@@ -96,15 +96,19 @@ def _anthropic():
     return _anthropic_client
 
 
-def _ask_anthropic(prompt: str, max_tokens: int, system: str | None = None, messages: list | None = None) -> str:
-    """Pede ao Claude. O raciocínio conta no limite de tokens, por isso a folga e o streaming."""
+def _ask_anthropic(prompt: str, max_tokens: int, system: str | None = None, messages: list | None = None,
+                   chat: bool = False) -> str:
+    """Pede ao Claude. O raciocínio conta no limite de tokens, por isso a folga e o streaming.
+    chat=True usa o modelo barato do chat (Haiku); o resto usa o modelo dos documentos (Sonnet)."""
     import anthropic
-    kwargs = dict(model=config.ANTHROPIC_MODEL, max_tokens=max(16000, max_tokens * 4),
+    model = config.ANTHROPIC_CHAT_MODEL if chat else config.ANTHROPIC_MODEL
+    effort = config.ANTHROPIC_CHAT_EFFORT if chat else config.ANTHROPIC_EFFORT
+    kwargs = dict(model=model, max_tokens=max(16000, max_tokens * 4),
                   messages=messages or [{"role": "user", "content": prompt}],
-                  output_config={"effort": config.ANTHROPIC_EFFORT})
+                  output_config={"effort": effort})
     if system:
         kwargs["system"] = system
-    if config.ANTHROPIC_MODEL in FALLBACK_MODELS:
+    if model in FALLBACK_MODELS:
         kwargs.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
     try:
         with _anthropic().beta.messages.stream(**kwargs) as stream:

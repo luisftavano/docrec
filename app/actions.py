@@ -307,11 +307,13 @@ def chat(vid: str, history: list[dict]) -> dict:
         raise DoczinError("Escreva uma pergunta.")
     material = _chat_material(vid, report, vdir)
     if summarize.provider() == "anthropic":
-        msgs = [{"role": "user", "content": material + "\n\nA conversa começa agora."},
+        # o material é igual a cada pergunta: guardado em cache, as próximas perguntas saem bem mais baratas
+        msgs = [{"role": "user", "content": [{"type": "text", "text": material + "\n\nA conversa começa agora.",
+                                              "cache_control": {"type": "ephemeral"}}]},
                 {"role": "assistant", "content": '{"reply": "Pode perguntar.", "action": null}'}]
         for m in turns:
             msgs.append({"role": m["role"], "content": str(m["text"])[:2000]})
-        text = summarize._ask_anthropic("", 1500, system=CHAT_SYSTEM, messages=msgs)
+        text = summarize._ask_anthropic("", 1500, system=CHAT_SYSTEM, messages=msgs, chat=True)
         try:
             data = summarize._parse_json(text)
         except ValueError:
