@@ -16,10 +16,10 @@ def _shade(hex_color: str, factor: float) -> str:
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
-def svg(state: str = "happy", body: str = "#4f46e5", face: str = "#ffffff", size: int | None = 96,
+def svg(state: str = "happy", body: str = "#0f4876", face: str = "#ffffff", size: int | None = 96,
         animate: bool = True) -> str:
     state = state if state in STATES else "happy"
-    body = body if _HEX.match(body) else "#4f46e5"
+    body = body if _HEX.match(body) else "#0f4876"
     face = face if _HEX.match(face) else "#ffffff"
     fold = _shade(body, 0.72)
     ring = _shade(body, 1.55)

@@ -463,7 +463,7 @@ def export_all(frames: int = 0, video: int = 0):
 # ---------------------------------------------------------------- estilo da empresa e Doczin
 
 @app.get("/doczin.svg")
-def doczin_svg(state: str = "happy", color: str = "4f46e5", face: str = "ffffff", size: int = 0):
+def doczin_svg(state: str = "happy", color: str = "0f4876", face: str = "ffffff", size: int = 0):
     body = doczin.svg(state, "#" + color.lstrip("#"), "#" + face.lstrip("#"), size or None)
     return Response(body, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=3600"})
 
