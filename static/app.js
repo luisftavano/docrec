@@ -6,7 +6,7 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Doczin: o mascote muda de expressão conforme o que está acontecendo.
-  const DZ = '4f46e5';
+  const DZ = 'ff90e8';
   const dzUrl = (state, size = 28, color = DZ) => `/doczin.svg?state=${state}&size=${size}&color=${color}`;
   let mascotState = 'happy';
   let dragging = false;

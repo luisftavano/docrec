@@ -115,20 +115,21 @@ def _login_page(error: str = "") -> HTMLResponse:
 
 LOGIN_HTML = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar no DocRec</title>
-<link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=4f46e5"><meta name="theme-color" content="#f5f6fb">
+<link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=ff90e8"><meta name="theme-color" content="#f4f4f0">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f6fb;color:#0f172a;
-font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px}
-form{width:100%;max-width:340px;background:#fff;border:1px solid #e5e8f0;border-radius:16px;padding:32px;box-shadow:0 6px 20px rgba(15,23,42,.06)}
-img{display:block;margin:0 0 14px}h1{margin:0 0 4px;font-size:20px;font-weight:600}p{margin:0 0 20px;color:#71717a}
-label{display:block;font-weight:500;margin-bottom:6px}
-input{width:100%;padding:9px 11px;border-radius:8px;border:1px solid #d4d4d8;background:#fff;color:#09090b;font:inherit;font-size:15px}
-input:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.18)}
-button{margin-top:14px;width:100%;padding:10px;border:0;border-radius:8px;background:#4f46e5;color:#fff;font:inherit;font-weight:600;cursor:pointer}
-button:hover{background:#4338ca}.err{color:#b91c1c;margin:12px 0 0}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f4f0;color:#000;
+font:15px/1.5 "DM Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px}
+form{width:100%;max-width:360px;background:#fff;border:2px solid #000;border-radius:6px;padding:32px;box-shadow:6px 6px 0 #000}
+img{display:block;margin:0 0 14px}h1{margin:0 0 4px;font:700 24px/1.1 "Space Grotesk",sans-serif;letter-spacing:-.03em}p{margin:0 0 20px;color:#4b4b46}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;padding:10px 12px;border-radius:4px;border:2px solid #000;background:#fff;color:#000;font:inherit;font-size:15px}
+input:focus{outline:none;box-shadow:3px 3px 0 #ff90e8}
+button{margin-top:16px;width:100%;padding:11px;border:2px solid #000;border-radius:4px;background:#000;color:#fff;font:inherit;font-weight:700;cursor:pointer;transition:transform .1s,box-shadow .1s}
+button:hover{background:#ff90e8;color:#000;transform:translate(-2px,-2px);box-shadow:3px 3px 0 #000}.err{color:#c4121f;margin:12px 0 0;font-weight:600}
 </style></head><body>
 <form method="post" action="/login">
-<img src="/doczin.svg?state=happy&color=4f46e5&size=56" width="56" height="56" alt="Doczin">
+<img src="/doczin.svg?state=happy&color=ff90e8&size=56" width="56" height="56" alt="Doczin">
 <h1>Entrar no DocRec</h1><p>Digite a senha da sua empresa.</p>
 <label for="password">Senha</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
