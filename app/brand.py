@@ -26,8 +26,8 @@ FONT_CHOICES = {
 DEFAULT = {
     "company": "",
     "logo": None,
-    "colors": {"primary": "#4f46e5", "secondary": "#1d2330", "accent": "#f59e0b",
-               "background": "#ffffff", "text": "#1d2330", "muted": "#667085"},
+    "colors": {"primary": "#0f4876", "secondary": "#0a2238", "accent": "#e2211c",
+               "background": "#ffffff", "text": "#1d2330", "muted": "#5b6b7c"},
     "fonts": {"heading": {"source": "system", "family": "Inter", "file": None},
               "body": {"source": "system", "family": "Inter", "file": None}},
     "layout": {"page": "A4", "cover": True, "doczin": True, "footer": "", "frames_per_row": 3,

@@ -6,7 +6,7 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Doczin: o mascote muda de expressão conforme o que está acontecendo.
-  const DZ = 'ff90e8';
+  const DZ = '0f4876';
   const dzUrl = (state, size = 28, color = DZ) => `/doczin.svg?state=${state}&size=${size}&color=${color}`;
   let mascotState = 'happy';
   let dragging = false;
@@ -554,7 +554,7 @@
 
   // ------------------------------------------------------------ estilo da documentação
   const PRESETS = [
-    ['DocRec', ['#4f46e5', '#1d2330', '#f59e0b', '#ffffff', '#1d2330', '#667085']],
+    ['Libercon', ['#0f4876', '#0a2238', '#e2211c', '#ffffff', '#1d2330', '#5b6b7c']],
     ['Azul corporativo', ['#0b5394', '#1f2937', '#f59e0b', '#ffffff', '#1f2937', '#6b7280']],
     ['Engenharia', ['#d9480f', '#262b33', '#fab005', '#ffffff', '#262b33', '#6b7280']],
     ['Verde sóbrio', ['#1b7f5c', '#1c2b27', '#c9a227', '#ffffff', '#1c2b27', '#5f6f69']],
