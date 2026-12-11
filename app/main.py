@@ -99,6 +99,16 @@ def _authorized(request: Request) -> bool:
 
 
 @app.middleware("http")
+async def no_stale_pages(request: Request, call_next):
+    # A página, o CSS e o JS mudam a cada publicação: o navegador sempre confere se há versão nova.
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.endswith((".html", ".css", ".js")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.middleware("http")
 async def require_login(request: Request, call_next):
     path = request.url.path
     if not config.APP_PASSWORD or path in PUBLIC_PATHS or path.startswith("/doczin.svg") or path == "/assets/libercon.png" or _authorized(request):
