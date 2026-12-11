@@ -40,7 +40,7 @@ CHUNK_CHARS = {"anthropic": 40_000, "openai": 9_000}
 # entrada + max_tokens, então o pedido final precisa caber em ~10 mil tokens.
 FINAL_CHARS = {"anthropic": 60_000, "openai": 16_000}
 FINAL_TOKENS = {"anthropic": 5000, "openai": 3500}
-# Se o modelo padrão da Groq for desligado, tenta este.
+# Modelo de texto padrão na Groq (o llama-3.3-70b-versatile foi desligado em 2026).
 GROQ_FALLBACK_MODEL = "openai/gpt-oss-120b"
 _model_override: str | None = None
 
@@ -67,7 +67,7 @@ def _openai_settings() -> tuple[str, str, str]:
     groq = "groq.com" in config.TRANSCRIBE_BASE_URL
     base = config.LLM_BASE_URL or (config.TRANSCRIBE_BASE_URL if groq else "https://api.openai.com/v1")
     key = config.LLM_API_KEY or (config.TRANSCRIBE_API_KEY if (groq and not config.LLM_BASE_URL) else "")
-    model = config.LLM_MODEL or ("llama-3.3-70b-versatile" if "groq.com" in base else "gpt-4o-mini")
+    model = config.LLM_MODEL or (GROQ_FALLBACK_MODEL if "groq.com" in base else "gpt-4o-mini")
     return base, key, model
 
 
