@@ -6,11 +6,12 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Doczin: o mascote muda de expressão conforme o que está acontecendo.
-  const DZ = '18181b';
+  const DZ = '4f46e5';
   const dzUrl = (state, size = 28, color = DZ) => `/doczin.svg?state=${state}&size=${size}&color=${color}`;
   let mascotState = 'happy';
   let dragging = false;
   function setMascot(state) { if (state !== mascotState) { mascotState = state; $('#mascot').src = dzUrl(state, 28); } }
+  const DOC_IC = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
   function updateMascot() {
     const up = uploads.filter((u) => u.status === 'up').length;
     const proc = videos.filter((v) => v.status === 'processing' || v.status === 'queued').length;
@@ -84,6 +85,7 @@
     if (!cfg.transcribe.ok) $('#o-transcribe').checked = false;
     $('#o-summary').disabled = !cfg.summary;
     if (!cfg.summary) $('#o-summary').checked = false;
+    $('#dz-text').placeholder = cfg.summary ? 'Pergunte ou peça um ajuste…' : 'O chat precisa de uma IA configurada no servidor.';
     $('#summary-hint').textContent = cfg.summary ? `Quem escreve: ${cfg.summary_by}.` : 'Desativado: configure uma IA de texto no servidor (veja o README).';
   }
 
@@ -169,18 +171,20 @@
   function renderList() {
     $('#empty').hidden = videos.length > 0;
     $('#empty-text').textContent = query ? 'Nada encontrado para essa busca.' : 'Nenhum documento ainda. Envie a primeira gravação acima.';
-    $('#empty-img').src = dzUrl(query ? 'sad' : 'sleep', 64, 'a1a1aa');
+    $('#empty-img').src = dzUrl(query ? 'sad' : 'sleep', 64, 'a5b4fc');
     const html = videos.map((v) => `
       <div class="row" data-open="${v.id}" tabindex="0">
-        <div><div class="title">${esc(v.name)}</div>
+        <span class="doc-ic ${v.status === 'error' ? 'error' : v.status === 'done' ? '' : 'work'}" aria-hidden="true">${DOC_IC}</span>
+        <div class="row-main"><div class="title">${esc(v.name)}</div>
           <div class="sub">${fmtBytes(v.size)}${v.duration ? ' · ' + fmtTime(v.duration) : ''}${v.language ? ' · ' + esc(v.language) : ''}</div></div>
         ${badge(v)}
-        ${v.status === 'processing' ? `<div class="bar" style="grid-column:1/-1"><i style="width:${Math.round(v.progress * 100)}%"></i></div>` : ''}
+        ${v.status === 'processing' ? `<div class="bar"><i style="width:${Math.round(v.progress * 100)}%"></i></div>` : ''}
         ${v.status === 'error' ? `<div class="snip err">${esc(v.error)}</div>` : ''}
         ${v.warning && v.status === 'done' ? `<div class="snip warn">${esc(v.warning)}</div>` : ''}
         ${v.snippet ? `<div class="snip">${snippet(v.snippet)}</div>` : ''}
       </div>`).join('');
     if (html !== lastListHtml) { $('#list').innerHTML = html; lastListHtml = html; }
+    if (!query) syncDzDocs();
     updateMascot();
   }
   let lastListHtml = null;
@@ -201,11 +205,12 @@
   // ------------------------------------------------------------ detalhe do documento + Doczin
   const chats = {};
   let dz = { sections: [], can_undo: false, busy: false, form: null };
+  let dzId = null, dzDetail = null, dzDocsHtml = null;
   let docVer = 0;
   const chatFor = (id) => (chats[id] = chats[id] || []);
 
   async function openVideo(id) {
-    openId = id; tab = 'doc'; dz = { sections: [], can_undo: false, busy: false, form: null };
+    openId = id; tab = 'doc';
     $('#modal').hidden = false; document.body.style.overflow = 'hidden';
     $('#m-body').innerHTML = '<div class="state muted">Abrindo…</div>';
     await loadDetail(true);
@@ -220,7 +225,7 @@
       const changed = !detail || detail.status !== d.status || detail.step !== d.step || force;
       const progressOnly = !changed && detail && detail.progress !== d.progress;
       detail = d;
-      if (changed) { renderModal(); if (d.status === 'done') loadDz(); }
+      if (changed) { renderModal(); if (d.status === 'done') { if (dzId !== openId) bindDz(openId, d); else { dzDetail = d; renderDz(); } } }
       else if (progressOnly) { const b = $('#m-bar'); if (b) b.style.width = `${Math.round(d.progress * 100)}%`; const p = $('#m-pct'); if (p) p.textContent = `${Math.round(d.progress * 100)}%`; }
     } catch (e) { $('#m-body').innerHTML = `<div class="state err">${esc(e.message)}</div>`; }
   }
@@ -228,7 +233,7 @@
   function renderModal() {
     const d = detail; const m = d.meta || {};
     const sub = [d.duration ? fmtTime(d.duration) : '', fmtBytes(d.size), m.width ? `${m.width}×${m.height}` : (d.is_audio_only ? 'somente áudio' : '')].filter(Boolean).join(' · ');
-    const head = `<div class="m-head"><h3 class="m-title" id="m-title">${esc(d.name)}</h3><div class="m-sub">${esc(sub)}</div></div>`;
+    const head = `<div class="m-head"><span class="doc-ic" aria-hidden="true">${DOC_IC}</span><div><h3 class="m-title" id="m-title">${esc(d.name)}</h3><div class="m-sub">${esc(sub)}</div></div></div>`;
     if (d.status === 'processing' || d.status === 'queued') {
       const pct = Math.round(d.progress * 100);
       $('#m-body').innerHTML = `${head}<div class="state"><div style="display:flex;gap:12px;align-items:center"><img src="${dzUrl('working', 40)}" width="40" height="40" alt="">
@@ -252,6 +257,7 @@
             ${d.docs && d.docs.pdf ? `<a class="btn primary" href="/files/${d.id}/documento.pdf" target="_blank" rel="noopener">Abrir PDF</a>` : ''}
             <a class="btn" href="/api/videos/${d.id}/export.zip">Baixar .zip</a>
             <span class="grow"></span>
+            <button class="btn soft" data-dz-open><img src="${dzUrl('happy', 20)}" width="20" height="20" alt="">Ajustar com o Doczin</button>
             <details class="more"><summary class="btn ghost">Mais</summary><div class="more-menu">
               <button data-act="rebuild">Aplicar a aparência atual</button>
               ${d.original ? '<button data-act="retry">Processar tudo de novo (transcreve outra vez)</button>' : ''}
@@ -261,18 +267,8 @@
             </div></details>
           </div>
         </section>
-        <aside class="dz" aria-label="Doczin">
-          <div class="dz-head"><img id="dz-face" src="${dzUrl('happy', 32)}" width="32" height="32" alt=""><div><b>Doczin</b><span>Ajusta e tira dúvidas sobre este documento</span></div></div>
-          <div class="dz-quick" id="dz-quick"></div>
-          <div id="dz-form"></div>
-          <div class="dz-log" id="dz-log" aria-live="polite"></div>
-          <form class="dz-input" id="dz-input" autocomplete="off">
-            <textarea id="dz-text" rows="1" maxlength="1500" placeholder="${cfg.summary ? 'Pergunte ou peça um ajuste…' : 'O chat precisa de uma IA configurada no servidor.'}" ${cfg.summary ? '' : 'disabled'}></textarea>
-            <button class="btn primary" type="submit" ${cfg.summary ? '' : 'disabled'}>Enviar</button>
-          </form>
-        </aside>
       </div>`;
-    renderTab(); renderDz();
+    renderTab();
   }
 
   function renderTab() {
@@ -311,15 +307,55 @@
   }
 
   // ---- Doczin: ações fixas + conversa
-  async function loadDz() {
-    try { const r = await api(`/api/videos/${openId}/doczin`); dz.sections = r.sections; dz.can_undo = r.can_undo; renderDz(); } catch { /* painel continua com o básico */ }
+  async function bindDz(id, d) {
+    if (!id) return;
+    if (dzId === id && dzDetail) return renderDz();
+    dzId = id; dzDetail = d || null; dz = { sections: [], can_undo: false, busy: false, form: null, thinking: false };
+    syncDzDocs(); renderDz();
+    try {
+      if (!dzDetail) dzDetail = await api(`/api/videos/${id}`);
+      const r = await api(`/api/videos/${id}/doczin`);
+      if (dzId !== id) return;
+      dz.sections = r.sections; dz.can_undo = r.can_undo;
+    } catch { /* painel continua com o básico */ }
+    if (dzId === id) renderDz();
+  }
+
+  function syncDzDocs() {
+    const done = videos.filter((v) => v.status === 'done');
+    const html = (done.length ? '' : '<option value="">Nenhum documento pronto ainda</option>')
+      + done.map((v) => `<option value="${v.id}">${esc(v.name)}</option>`).join('');
+    const sel = $('#dz-doc');
+    if (html !== dzDocsHtml) { sel.innerHTML = html; dzDocsHtml = html; }
+    if (dzId && sel.value !== dzId && done.some((v) => v.id === dzId)) sel.value = dzId;
+  }
+
+  let tipTimer;
+  function setPanel(open) {
+    $('#dz-panel').hidden = !open;
+    const fab = $('#dz-fab'); fab.setAttribute('aria-expanded', String(open)); fab.classList.toggle('open', open); fab.classList.remove('tip'); clearTimeout(tipTimer);
+    if (open) {
+      try { localStorage.setItem('docrec-dz-seen', '1'); } catch { /* ignora */ }
+      if (!dzId) { const first = videos.find((v) => v.status === 'done'); if (first) bindDz(first.id); }
+      syncDzDocs(); renderDz(); setTimeout(() => { const t = $('#dz-text'); if (!t.disabled) t.focus(); }, 60);
+    }
+  }
+  function showTip() {
+    let seen = false; try { seen = localStorage.getItem('docrec-dz-seen') === '1'; } catch { /* ignora */ }
+    if (seen) return;
+    const fab = $('#dz-fab'); fab.classList.add('tip'); tipTimer = setTimeout(() => fab.classList.remove('tip'), 7000);
   }
 
   const QUICK = [['replace', 'Corrigir um nome'], ['redo', 'Refazer uma seção'], ['remove', 'Tirar uma seção'], ['shorten', 'Deixar mais curto'], ['undo', 'Desfazer'], ['resum', 'Refazer tudo']];
   function renderDz() {
     const q = $('#dz-quick'); if (!q) return;
+    const busy = dz.busy || dz.thinking;
+    $('#dz-fab-img').src = dzUrl(busy ? 'working' : 'happy', 48);
+    $('#dz-text').disabled = !cfg.summary || !dzId; $('#dz-input').querySelector('button').disabled = !cfg.summary || !dzId;
+    if (!dzId) { q.hidden = true; $('#dz-form').innerHTML = ''; renderLog(); return; }
+    q.hidden = false;
     const ai = !!cfg.summary, hasSec = dz.sections.length > 0;
-    const off = { replace: false, redo: !ai || !hasSec, remove: !hasSec, shorten: !ai, undo: !dz.can_undo, resum: !ai || !(detail.segments && detail.segments.length) };
+    const off = { replace: false, redo: !ai || !hasSec, remove: !hasSec, shorten: !ai, undo: !dz.can_undo, resum: !ai || !(dzDetail && dzDetail.segments && dzDetail.segments.length) };
     q.innerHTML = QUICK.map(([k, l]) => `<button class="chip-btn" data-dz="${k}" ${dz.busy || off[k] ? 'disabled' : ''}>${l}</button>`).join('');
     const secOpts = dz.sections.map((s) => `<option value="${s.i}">${esc(s.titulo)} (${fmtTime(s.inicio)})</option>`).join('');
     const f = dz.form;
@@ -328,13 +364,15 @@
       ${f === 'redo' || f === 'remove' ? `<span class="label">${f === 'redo' ? 'Qual seção o Doczin deve reescrever a partir do vídeo?' : 'Qual seção tirar do documento?'}</span><select id="dz-sec">${secOpts}</select>` : ''}
       <div class="row2"><button type="button" class="btn small ghost" data-dz-cancel>Cancelar</button><button class="btn small primary" type="submit" ${dz.busy ? 'disabled' : ''}>${f === 'replace' ? 'Trocar' : f === 'redo' ? 'Refazer seção' : 'Tirar seção'}</button></div></form>`;
     renderLog();
-    const face = $('#dz-face'); if (face) face.src = dzUrl(dz.busy ? 'working' : 'happy', 32);
+    const face = $('#dz-face'); if (face) face.src = dzUrl(busy ? 'working' : 'happy', 34);
   }
 
   function renderLog() {
     const log = $('#dz-log'); if (!log) return;
-    const msgs = chatFor(openId);
-    log.innerHTML = (msgs.length ? '' : `<p class="dz-empty">Use os botões acima para ajustar o documento, ou pergunte algo, por exemplo: “Quais são os passos para cadastrar um produto?”</p>`)
+    if (!dzId) { log.innerHTML = '<div class="msg dz-msg">Oi! Quando um documento ficar pronto, eu respondo dúvidas sobre ele e faço ajustes no texto. Envie uma gravação para começar.</div>'; return; }
+    const msgs = chatFor(dzId);
+    const name = dzDetail ? `“${esc(dzDetail.name)}”` : 'este documento';
+    log.innerHTML = (msgs.length ? '' : `<div class="msg dz-msg">Oi! Estou com ${name} aberto. Pergunte o que quiser sobre ele, por exemplo: “Quais são os passos para cadastrar um produto?”\n\nPara ajustar o texto, use os botões acima.</div>`)
       + msgs.map((m, i) => {
         if (m.role === 'note') return `<div class="msg note">${esc(m.text)}</div>`;
         if (m.role === 'user') return `<div class="msg me">${esc(m.text)}</div>`;
@@ -352,25 +390,27 @@
 
   const WORKING = { replace: 'Trocando os termos…', remove_section: 'Tirando a seção…', redo_section: 'Reescrevendo a seção a partir do vídeo. Pode levar um minuto…', shorten: 'Deixando o texto mais curto…', undo: 'Desfazendo…' };
   async function runAction(body) {
-    const id = openId, log = chatFor(id);
+    const id = dzId, log = chatFor(id); if (!id) return;
     dz.busy = true; dz.form = null; log.push({ role: 'note', text: WORKING[body.action] || 'Ajustando…' }); renderDz();
     try {
       const r = await api(`/api/videos/${id}/doczin`, { method: 'POST', json: body });
       log.push({ role: 'assistant', text: r.message + (r.problems && r.problems.length ? `\n(${r.problems.join(' ')})` : '') });
-      if (openId === id) { dz.sections = r.sections; dz.can_undo = r.can_undo; docVer++; try { detail = await api(`/api/videos/${id}`); } catch { /* mantém */ } if (tab === 'doc') renderTab(); }
+      if (dzId === id) { dz.sections = r.sections; dz.can_undo = r.can_undo; }
+      docVer++;
+      try { const fresh = await api(`/api/videos/${id}`); if (dzId === id) dzDetail = fresh; if (openId === id) { detail = fresh; if (tab === 'doc') renderTab(); } } catch { /* mantém */ }
     } catch (e) { log.push({ role: 'assistant', text: e.message, error: true }); }
-    dz.busy = false; if (openId === id) renderDz();
+    dz.busy = false; if (dzId === id) renderDz();
   }
 
   async function sendChat(text) {
-    const id = openId, log = chatFor(id);
-    log.push({ role: 'user', text }); dz.thinking = true; renderLog();
+    const id = dzId, log = chatFor(id); if (!id) return;
+    log.push({ role: 'user', text }); dz.thinking = true; renderDz();
     try {
       const msgs = log.filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.error).map((m) => ({ role: m.role, text: m.text }));
       const r = await api(`/api/videos/${id}/doczin/chat`, { method: 'POST', json: { messages: msgs } });
       log.push({ role: 'assistant', text: r.reply, action: r.action });
     } catch (e) { log.push({ role: 'assistant', text: e.message, error: true }); }
-    dz.thinking = false; if (openId === id) renderLog();
+    dz.thinking = false; if (dzId === id) renderDz();
   }
 
   document.addEventListener('submit', (e) => {
@@ -389,8 +429,11 @@
 
   // ------------------------------------------------------------ eventos
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-open],[data-tab],[data-seek],[data-act],[data-retry-up],[data-dz],[data-dz-cancel],[data-dz-apply],[data-dz-skip],[data-doctype]');
+    const t = e.target.closest('[data-open],[data-tab],[data-seek],[data-act],[data-retry-up],[data-dz],[data-dz-cancel],[data-dz-apply],[data-dz-skip],[data-doctype],[data-dz-open],#dz-fab,#dz-close');
     if (!t) return;
+    if (t.id === 'dz-fab') return setPanel($('#dz-panel').hidden);
+    if (t.id === 'dz-close') return setPanel(false);
+    if (t.dataset.dzOpen !== undefined) { if (detail && detail.status === 'done') bindDz(detail.id, detail); return setPanel(true); }
     if (t.dataset.doctype) { setDocType(t.dataset.doctype); saveOptions(); return; }
     if (t.dataset.dz) {
       const k = t.dataset.dz;
@@ -399,14 +442,19 @@
       if (k === 'undo') return runAction({ action: 'undo' });
       if (k === 'resum') {
         if (!confirm('Refazer o documento todo a partir da transcrição? Leva alguns minutos, e os ajustes feitos aqui se perdem.')) return;
-        try { await api(`/api/videos/${openId}/retry`, { method: 'POST', json: { options: { summary: true, reuse_transcript: true } } }); await loadDetail(true); refresh(); } catch (err) { alert(err.message); }
+        const id = dzId;
+        try {
+          await api(`/api/videos/${id}/retry`, { method: 'POST', json: { options: { summary: true, reuse_transcript: true } } });
+          chatFor(id).push({ role: 'note', text: 'Refazendo o documento todo. Ele aparece na lista como “Processando” até ficar pronto.' }); renderDz();
+          if (openId === id) await loadDetail(true); refresh();
+        } catch (err) { alert(err.message); }
         return;
       }
     }
     if (t.dataset.dzCancel !== undefined) { dz.form = null; return renderDz(); }
-    if (t.dataset.dzSkip !== undefined) { const m = chatFor(openId)[Number(t.dataset.dzSkip)]; if (m) m.done = true; return renderLog(); }
+    if (t.dataset.dzSkip !== undefined) { const m = chatFor(dzId)[Number(t.dataset.dzSkip)]; if (m) m.done = true; return renderLog(); }
     if (t.dataset.dzApply !== undefined) {
-      const m = chatFor(openId)[Number(t.dataset.dzApply)]; if (!m || !m.action) return;
+      const m = chatFor(dzId)[Number(t.dataset.dzApply)]; if (!m || !m.action) return;
       m.done = true; const a = m.action;
       return runAction({ action: a.type, old: a.old, new: a.new, section: a.section });
     }
@@ -444,10 +492,14 @@
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && openId) closeModal();
+    if (e.key === 'Escape') {
+      if (!$('#dz-panel').hidden && ($('#dz-panel').contains(document.activeElement) || !openId)) { setPanel(false); $('#dz-fab').focus(); }
+      else if (openId) closeModal();
+    }
     if (e.key === 'Enter' && e.target.matches?.('.row')) openVideo(e.target.dataset.open);
   });
   $('#m-close').addEventListener('click', closeModal);
+  $('#dz-doc').addEventListener('change', (e) => { if (e.target.value) bindDz(e.target.value); });
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 
   const drop = $('#drop'), input = $('#file');
@@ -652,7 +704,7 @@
     fall.finished.then(() => {
       const a = img.getBoundingClientRect(), b = logo.getBoundingClientRect();
       const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2), sc = b.width / a.width;
-      box.animate([{ backgroundColor: getComputedStyle(box).backgroundColor }, { backgroundColor: 'rgba(250,250,250,0)' }], { duration: 650, easing: 'ease-out', fill: 'forwards' });
+      box.animate([{ backgroundColor: getComputedStyle(box).backgroundColor }, { backgroundColor: 'rgba(245,246,251,0)' }], { duration: 650, easing: 'ease-out', fill: 'forwards' });
       return img.animate([
         { transform: 'translate(0,0) rotate(0deg) scale(1)' },
         { transform: `translate(${dx * 0.55}px, ${dy * 0.45}px) rotate(-6deg) scale(${(1 + sc) / 2})`, offset: 0.6 },
@@ -668,7 +720,8 @@
     try { cfg = await api('/api/config'); } catch { /* usa padrão */ }
     applyConfig();
     route();
-    refresh();
+    await refresh(); syncDzDocs(); renderDz();
+    setTimeout(showTip, 2600);
     setInterval(() => { if (!query) refresh(); if (openId && detail && !['done', 'error'].includes(detail.status)) loadDetail(false); }, 2000);
   })();
 })();

@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DocRec</title>
-  <link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=18181b">
+  <link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=4f46e5">
   <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="intro" class="intro" hidden aria-hidden="true"><img id="intro-img" src="/doczin.svg?state=happy&color=18181b&size=160" width="160" height="160" alt=""></div>
+<div id="intro" class="intro" hidden aria-hidden="true"><img id="intro-img" src="/doczin.svg?state=happy&color=4f46e5&size=160" width="160" height="160" alt=""></div>
 
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="#docs" aria-label="DocRec, início">
-      <img id="mascot" src="/doczin.svg?state=happy&color=18181b&size=28" width="28" height="28" alt="Doczin">
-      <span>DocRec</span>
+      <img id="mascot" src="/doczin.svg?state=happy&color=4f46e5&size=28" width="28" height="28" alt="Doczin">
+      <span>Doc<b>Rec</b></span>
     </a>
     <nav class="nav" aria-label="Seções">
       <a href="#docs" id="nav-docs" class="on">Documentos</a>
@@ -29,9 +29,17 @@
 <main class="wrap" id="view-docs">
   <div id="banners"></div>
 
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Olá! Eu sou o Doczin.</p>
+      <h1>Transforme gravações em documentos passo a passo</h1>
+      <p class="lead">Envie o vídeo de um treinamento ou reunião. Eu transcrevo a fala, escrevo o documento e coloco o print da tela em cada passo.</p>
+    </div>
+    <img id="hero-img" src="/doczin.svg?state=happy&color=4f46e5&size=112" width="112" height="112" alt="">
+  </section>
+
   <section class="card new" aria-labelledby="enviar">
-    <h1 class="page-title" id="enviar">Novo documento</h1>
-    <p class="muted lead">Envie a gravação. O Doczin transcreve a fala e escreve o documento com os prints de cada passo.</p>
+    <div class="card-head"><span class="step-n">1</span><h2 id="enviar">Envie a gravação</h2></div>
 
     <div class="field">
       <span class="label">Que tipo de gravação é?</span>
@@ -53,9 +61,9 @@
     <label id="drop" class="drop" tabindex="0">
       <input id="file" type="file" multiple hidden
              accept="video/*,audio/*,.mkv,.avi,.mov,.mp4,.m4v,.webm,.wmv,.flv,.mpg,.mpeg,.ts,.3gp,.mp3,.m4a,.wav,.ogg,.flac">
-      <span class="drop-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+      <span class="drop-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
       <strong>Arraste o vídeo aqui</strong>
-      <span class="muted">ou</span>
+      <span class="muted">vídeo ou áudio, de qualquer tamanho</span>
       <span class="btn primary">Escolher arquivo</span>
     </label>
     <div id="uploads" class="uploads"></div>
@@ -118,12 +126,12 @@
 
   <section class="card" aria-labelledby="biblioteca">
     <div class="lib-head">
-      <h2 id="biblioteca">Documentos</h2>
+      <div class="card-head"><span class="step-n">2</span><h2 id="biblioteca">Seus documentos</h2></div>
       <input id="search" type="search" placeholder="Buscar" aria-label="Buscar nos documentos e transcrições">
     </div>
     <div id="busy" class="busy" hidden role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span id="busy-text"></span></div>
     <div id="list" class="list"></div>
-    <div id="empty" class="empty" hidden><img id="empty-img" src="/doczin.svg?state=sleep&color=a1a1aa&size=64" width="64" height="64" alt=""><p id="empty-text" class="muted">Nenhum documento ainda.</p></div>
+    <div id="empty" class="empty" hidden><img id="empty-img" src="/doczin.svg?state=sleep&color=a5b4fc&size=64" width="64" height="64" alt=""><p id="empty-text" class="muted">Nenhum documento ainda.</p></div>
     <div class="lib-foot"><a id="export-all" class="link" href="/api/export.zip">Baixar todos os documentos (.zip)</a></div>
   </section>
 </main>
@@ -243,6 +251,25 @@
     <div id="m-body"></div>
   </div>
 </div>
+
+<button id="dz-fab" class="dz-fab" type="button" aria-label="Conversar com o Doczin" aria-expanded="false" aria-controls="dz-panel">
+  <img id="dz-fab-img" src="/doczin.svg?state=happy&color=4f46e5&size=48" width="48" height="48" alt="">
+  <span class="dz-tip">Fale comigo sobre seus documentos</span>
+</button>
+<section id="dz-panel" class="dz-panel" hidden aria-label="Conversa com o Doczin">
+  <div class="dz-head">
+    <span class="dz-avatar"><img id="dz-face" src="/doczin.svg?state=happy&color=4f46e5&size=34" width="34" height="34" alt=""></span>
+    <div class="dz-who"><b>Doczin</b><select id="dz-doc" aria-label="Documento desta conversa"></select></div>
+    <button id="dz-close" class="x" type="button" aria-label="Fechar a conversa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="dz-quick" id="dz-quick"></div>
+  <div id="dz-form"></div>
+  <div class="dz-log" id="dz-log" aria-live="polite"></div>
+  <form class="dz-input" id="dz-input" autocomplete="off">
+    <textarea id="dz-text" rows="1" maxlength="1500" placeholder="Pergunte ou peça um ajuste…"></textarea>
+    <button class="btn primary send" type="submit" aria-label="Enviar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </form>
+</section>
 
 <script src="app.js"></script>
 </body>

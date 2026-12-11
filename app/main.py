@@ -115,20 +115,20 @@ def _login_page(error: str = "") -> HTMLResponse:
 
 LOGIN_HTML = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar no DocRec</title>
-<link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=18181b"><meta name="theme-color" content="#fafafa">
+<link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=4f46e5"><meta name="theme-color" content="#f5f6fb">
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fafafa;color:#09090b;
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f6fb;color:#0f172a;
 font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px}
-form{width:100%;max-width:340px;background:#fff;border:1px solid #e4e4e7;border-radius:12px;padding:28px}
+form{width:100%;max-width:340px;background:#fff;border:1px solid #e5e8f0;border-radius:16px;padding:32px;box-shadow:0 6px 20px rgba(15,23,42,.06)}
 img{display:block;margin:0 0 14px}h1{margin:0 0 4px;font-size:20px;font-weight:600}p{margin:0 0 20px;color:#71717a}
 label{display:block;font-weight:500;margin-bottom:6px}
 input{width:100%;padding:9px 11px;border-radius:8px;border:1px solid #d4d4d8;background:#fff;color:#09090b;font:inherit;font-size:15px}
-input:focus{outline:none;border-color:#18181b;box-shadow:0 0 0 3px rgba(24,24,27,.12)}
-button{margin-top:14px;width:100%;padding:10px;border:0;border-radius:8px;background:#18181b;color:#fff;font:inherit;font-weight:500;cursor:pointer}
-button:hover{background:#27272a}.err{color:#b91c1c;margin:12px 0 0}
+input:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.18)}
+button{margin-top:14px;width:100%;padding:10px;border:0;border-radius:8px;background:#4f46e5;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button:hover{background:#4338ca}.err{color:#b91c1c;margin:12px 0 0}
 </style></head><body>
 <form method="post" action="/login">
-<img src="/doczin.svg?state=happy&color=18181b&size=40" width="40" height="40" alt="Doczin">
+<img src="/doczin.svg?state=happy&color=4f46e5&size=56" width="56" height="56" alt="Doczin">
 <h1>Entrar no DocRec</h1><p>Digite a senha da sua empresa.</p>
 <label for="password">Senha</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
