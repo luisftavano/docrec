@@ -140,10 +140,12 @@ _STOP = {
     "en": "the and you that this with have not are what for they there just know".split(),
     "es": "que pero los las esto aquí entonces para usted está porque también ya nosotros".split(),
 }
-# Frases que o Whisper "inventa" em trechos de silêncio.
-_HALLUCINATIONS = {"thank you", "thanks for watching", "thank you for watching", "gracias", "bye", "you",
-                   "obrigado", "obrigada", "legendas pela comunidade amaraorg", "subtitles by the amaraorg community",
-                   "tchau", "muchas gracias"}
+# Palavras que o Whisper "inventa" em trechos de silêncio, por idioma ("Thank you", "Gracias"...).
+_HALLUCINATION_WORDS = {
+    "en": {"thank", "thanks", "you", "for", "watching", "bye"},
+    "es": {"gracias", "muchas", "y", "el"},
+    "pt": {"obrigado", "obrigada", "tchau", "legendas", "pela", "comunidade", "amaraorg"},
+}
 
 
 def _norm(text: str) -> str:
@@ -166,8 +168,37 @@ def clean(segments: Segments, language: str) -> tuple[Segments, str]:
     guess = guess_language(segments)
     if guess and guess != code:
         code = guess
-    kept = [s for s in segments if _norm(s["text"]) not in _HALLUCINATIONS]
+    junk = set().union(*(w for lang, w in _HALLUCINATION_WORDS.items() if lang != code))
+
+    def invented(text: str) -> bool:
+        words = _norm(text).split()
+        return not words or all(w in junk for w in words)
+
+    kept = [s for s in segments if not invented(s["text"])]
     return (kept or segments), label(code)
+
+
+def redo_window(audio: Path, segments: Segments, start: float, length: float, language: str) -> Segments:
+    """Transcreve de novo um trecho do áudio já no idioma certo e troca as falas desse trecho."""
+    if config.TRANSCRIBE_PROVIDER != "openai" or not config.TRANSCRIBE_API_KEY:
+        raise MediaError("refazer um trecho só funciona com a transcrição pela API")
+    with tempfile.TemporaryDirectory() as tmp:
+        piece = Path(tmp) / "p_redo.mp3"
+        proc = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-ss", str(start),
+                               "-t", str(length), "-i", str(audio), "-c", "copy", str(piece)],
+                              capture_output=True, text=True)
+        if proc.returncode != 0 or not piece.exists():
+            raise MediaError(f"Falha ao cortar o áudio: {proc.stderr[-300:]}")
+        with httpx.Client(timeout=httpx.Timeout(600.0, connect=30.0)) as client:
+            result = _post_with_retry(client, piece, {"model": config.TRANSCRIBE_MODEL, "response_format": "verbose_json",
+                                                      "language": lang_code(language)})
+    new = []
+    for s in result.get("segments") or []:
+        text = (s.get("text") or "").strip()
+        if text and float(s.get("no_speech_prob") or 0) < 0.8:
+            new.append({"start": start + float(s["start"]), "end": start + float(s["end"]), "text": text})
+    rest = [s for s in segments if not (start <= s["start"] < start + length)]
+    return sorted(rest + new, key=lambda s: s["start"])
 
 
 def label(language: str) -> str:

@@ -76,6 +76,12 @@ def _process(video_id: str, row) -> None:
 
     # Reprocessar: apaga só o que foi gerado antes, nunca o original.
     reuse = reuse and (vdir / "transcript.json").exists()
+    previous_report = None  # se a IA falhar ao refazer, o resumo que já existia não se perde
+    if reuse and (vdir / "report.json").exists():
+        try:
+            previous_report = json.loads((vdir / "report.json").read_text(encoding="utf-8"))
+        except ValueError:
+            previous_report = None
     for name in OUTPUTS:
         if reuse and name in KEEP_ON_REUSE:
             continue
@@ -121,7 +127,17 @@ def _process(video_id: str, row) -> None:
         tj = json.loads((vdir / "transcript.json").read_text(encoding="utf-8"))
         segments, language = tj.get("segments", []), tj.get("language", "")
         if segments:
+            before = transcribe.lang_code(language)
             segments, language = transcribe.clean(segments, language)
+            audio = vdir / "audio.mp3"
+            if before and before != transcribe.lang_code(language) and audio.exists():
+                # Transcrições antigas tiravam o idioma dos primeiros 10 min; se ele estava errado,
+                # esse trecho foi transcrito no idioma errado. Refaz só ele.
+                try:
+                    segments = transcribe.redo_window(audio, segments, 0, 600, language)
+                    segments, language = transcribe.clean(segments, language)
+                except Exception as e:  # noqa: BLE001
+                    warnings.append(f"Não consegui refazer o começo da transcrição: {str(e)[:200]}")
         if (vdir / "frames.json").exists():
             frames = json.loads((vdir / "frames.json").read_text(encoding="utf-8"))
 
@@ -169,7 +185,13 @@ def _process(video_id: str, row) -> None:
                 summary = summarize.to_markdown(report)
                 (vdir / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
             except Exception as e:  # noqa: BLE001
-                warnings.append(f"Resumo falhou: {type(e).__name__}: {str(e)[:240]}")
+                if previous_report:
+                    report = previous_report
+                    summary = summarize.to_markdown(report)
+                    (vdir / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+                    warnings.append(f"Não consegui refazer o resumo ({str(e)[:160]}); mantive o anterior.")
+                else:
+                    warnings.append(f"Resumo falhou: {type(e).__name__}: {str(e)[:240]}")
         else:
             warnings.append("Resumo não gerado: não há transcrição para resumir.")
         prog.finish_step()
