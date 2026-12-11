@@ -41,6 +41,7 @@
 
   async function api(url, { method = 'GET', json, body } = {}) {
     const res = await fetch(url, { method, body: json ? JSON.stringify(json) : body, headers: json ? { 'Content-Type': 'application/json' } : undefined });
+    if (res.status === 401) { location.href = '/login'; throw new Error('Sessão expirada'); }
     if (!res.ok) {
       let msg = `Erro ${res.status}`;
       try { const j = await res.json(); msg = j.detail || msg; } catch { /* sem corpo JSON */ }

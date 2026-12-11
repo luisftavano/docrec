@@ -1,4 +1,7 @@
+import asyncio
 import base64
+import hashlib
+import hmac
 import json
 import logging
 import math
@@ -16,7 +19,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
@@ -71,19 +74,95 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="DocRec", lifespan=lifespan)
 
 
-@app.middleware("http")
-async def basic_auth(request: Request, call_next):
-    if not config.APP_PASSWORD or request.url.path == "/healthz":
-        return await call_next(request)
-    header = request.headers.get("authorization", "")
+SESSION_COOKIE = "docrec_session"
+SESSION_MAX_AGE = 30 * 24 * 3600
+PUBLIC_PATHS = {"/healthz", "/login", "/logout"}
+
+
+def _session_token() -> str:
+    """Derivado da senha: trocar APP_PASSWORD desconecta todo mundo."""
+    return hmac.new(config.APP_PASSWORD.encode(), b"docrec-session-v1", hashlib.sha256).hexdigest()
+
+
+def _authorized(request: Request) -> bool:
+    cookie = request.cookies.get(SESSION_COOKIE, "")
+    if cookie and secrets.compare_digest(cookie.encode(), _session_token().encode()):
+        return True
+    header = request.headers.get("authorization", "")  # HTTP Basic continua valendo para scripts
     if header.lower().startswith("basic "):
         try:
             _, _, password = base64.b64decode(header[6:]).decode("utf-8").partition(":")
-            if secrets.compare_digest(password.encode(), config.APP_PASSWORD.encode()):
-                return await call_next(request)
+            return secrets.compare_digest(password.encode(), config.APP_PASSWORD.encode())
         except Exception:  # noqa: BLE001
-            pass
-    return Response("Senha necessária", status_code=401, headers={"WWW-Authenticate": 'Basic realm="DocRec"'})
+            return False
+    return False
+
+
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    path = request.url.path
+    if not config.APP_PASSWORD or path in PUBLIC_PATHS or path.startswith("/doczin.svg") or _authorized(request):
+        return await call_next(request)
+    if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
+        return RedirectResponse("/login", status_code=303)
+    return JSONResponse({"detail": "Entre com a senha do DocRec."}, status_code=401)
+
+
+def _login_page(error: str = "") -> HTMLResponse:
+    msg = f'<p class="err" role="alert">{error}</p>' if error else ""
+    return HTMLResponse(LOGIN_HTML.replace("{{msg}}", msg), status_code=401 if error else 200)
+
+
+LOGIN_HTML = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar no DocRec</title>
+<link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy"><meta name="theme-color" content="#0b0d17">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d17;color:#e8eaf6;
+font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px}
+form{width:100%;max-width:340px;background:#151933;border:1px solid #262b52;border-radius:18px;padding:28px;text-align:center}
+img{display:block;margin:0 auto 8px}h1{margin:0 0 4px;font-size:22px}p{margin:0 0 18px;color:#a3a8cc;font-size:14px}
+label{display:block;text-align:left;font-size:13px;color:#a3a8cc;margin-bottom:6px}
+input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid #2f3566;background:#0b0d17;color:#e8eaf6;font-size:16px}
+input:focus{outline:2px solid #6366f1;border-color:transparent}
+button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:10px;background:#4f46e5;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+button:hover{background:#4338ca}.err{color:#fca5a5;margin:12px 0 0}
+</style></head><body>
+<form method="post" action="/login">
+<img src="/doczin.svg?state=sleep&size=84" width="84" height="84" alt="Doczin">
+<h1>DocRec</h1><p>O Doczin está guardando seus vídeos. Digite a senha para entrar.</p>
+<label for="password">Senha</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+<button type="submit">Entrar</button>{{msg}}
+</form></body></html>"""
+
+
+@app.get("/login")
+def login_form(request: Request):
+    if not config.APP_PASSWORD or _authorized(request):
+        return RedirectResponse("/", status_code=303)
+    return _login_page()
+
+
+@app.post("/login")
+async def login_submit(request: Request):
+    form = await request.form()
+    password = str(form.get("password", ""))
+    if not config.APP_PASSWORD or secrets.compare_digest(password.encode(), config.APP_PASSWORD.encode()):
+        resp = RedirectResponse("/", status_code=303)
+        if config.APP_PASSWORD:
+            secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+            resp.set_cookie(SESSION_COOKIE, _session_token(), max_age=SESSION_MAX_AGE, httponly=True,
+                            secure=secure, samesite="lax")
+        return resp
+    await asyncio.sleep(1.0)  # freia tentativas em sequência
+    return _login_page("Senha incorreta. Tente de novo.")
+
+
+@app.get("/logout")
+def logout():
+    resp = RedirectResponse("/login", status_code=303)
+    resp.delete_cookie(SESSION_COOKIE)
+    return resp
 
 
 @app.get("/healthz")
