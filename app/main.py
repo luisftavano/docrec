@@ -401,7 +401,9 @@ def get_file(vid: str, path: str, download: int = 0):
         base = _safe(Path(r["name"]).stem if r else vid)
         return FileResponse(full, filename=f"{base}-{full.name}" if not path.startswith("original") else
                             (r["name"] if r else full.name), content_disposition_type="attachment")
-    return FileResponse(full)
+    # Documento é refeito no mesmo endereço; sem isso o navegador mostra a versão antiga do cache.
+    headers = {"Cache-Control": "no-cache"} if full.name.startswith("documento.") else None
+    return FileResponse(full, headers=headers)
 
 
 def _safe(name: str) -> str:
