@@ -157,7 +157,7 @@ TEMPLATE = r"""
 #counter(heading).update(0)
 #for sec in d.sections {
   heading(level: 1, numbering: "1", sec.title)
-  block(above: 0pt, below: 10pt, text(size: 8.5pt, fill: muted, t.from + " " + sec.at))
+  block(above: 0pt, below: 10pt, sticky: true, text(size: 8.5pt, fill: muted, t.from + " " + sec.at))
   if sec.points.len() > 0 { list(..sec.points) }
   if sec.steps.len() > 0 {
     heading(level: 2, outlined: false, t.steps)
