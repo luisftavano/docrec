@@ -377,7 +377,7 @@
     box.hidden = !f && !attaching;
     box.innerHTML = attaching ? '<div class="file-chip"><span>Lendo o arquivo…</span></div>'
       : f ? `<div class="file-chip" title="O Doczin usa este arquivo nas respostas"><b>${esc(f.name)}</b><span>${kb(f.size)}${f.cut ? ', só o começo' : ''}</span><button type="button" data-dz-unattach aria-label="Tirar o arquivo">×</button></div>` : '';
-    $('#dz-text').placeholder = f ? 'Pergunte sobre o arquivo ou o documento…' : 'Pergunte ou peça um ajuste…';
+    $('#dz-text').placeholder = f ? 'Pergunte sobre o arquivo…' : 'Pergunte ou peça um ajuste…';
   }
 
   async function attachFile(file) {
