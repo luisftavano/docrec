@@ -85,12 +85,52 @@ def describe() -> str:
     return ""
 
 
-def _ask_anthropic(prompt: str, max_tokens: int) -> str:
+_anthropic_client = None
+
+
+def _anthropic():
+    global _anthropic_client
+    if _anthropic_client is None:
+        import anthropic
+        _anthropic_client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY, max_retries=4, timeout=600.0)
+    return _anthropic_client
+
+
+def _ask_anthropic(prompt: str, max_tokens: int, system: str | None = None, messages: list | None = None) -> str:
+    """Pede ao Claude. O raciocínio conta no limite de tokens, por isso a folga e o streaming."""
     import anthropic
-    client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY, max_retries=3, timeout=300.0)
-    msg = client.messages.create(model=config.ANTHROPIC_MODEL, max_tokens=max_tokens,
-                                 messages=[{"role": "user", "content": prompt}])
-    return "".join(b.text for b in msg.content if b.type == "text").strip()
+    kwargs = dict(model=config.ANTHROPIC_MODEL, max_tokens=max(16000, max_tokens * 4),
+                  messages=messages or [{"role": "user", "content": prompt}],
+                  output_config={"effort": config.ANTHROPIC_EFFORT})
+    if system:
+        kwargs["system"] = system
+    if config.ANTHROPIC_MODEL in FALLBACK_MODELS:
+        kwargs.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    try:
+        with _anthropic().beta.messages.stream(**kwargs) as stream:
+            msg = stream.get_final_message()
+    except anthropic.AuthenticationError as e:
+        raise LLMError("A chave da Anthropic foi recusada. Confira ANTHROPIC_API_KEY no Railway.") from e
+    except anthropic.PermissionDeniedError as e:
+        raise LLMError(f"A Anthropic negou o pedido: {e.message[:200]}") from e
+    except anthropic.RateLimitError as e:
+        raise LLMError("A Anthropic pediu para esperar (limite de uso). Tente de novo em alguns minutos.") from e
+    except anthropic.BadRequestError as e:
+        raise LLMError(f"A Anthropic recusou o pedido: {e.message[:200]}") from e
+    except anthropic.APIStatusError as e:
+        raise LLMError(f"A Anthropic respondeu com erro ({e.status_code}). Tente de novo mais tarde.") from e
+    except anthropic.APIConnectionError as e:
+        raise LLMError("Não consegui falar com a Anthropic (rede). Tente de novo.") from e
+    if msg.stop_reason == "refusal":
+        raise LLMError("O Claude recusou este pedido.")
+    text = "".join(b.text for b in msg.content if b.type == "text").strip()
+    if msg.stop_reason == "max_tokens" and not text:
+        raise LLMError("A resposta do Claude ficou grande demais e foi cortada.")
+    return text
+
+
+# modelos que aceitam o desvio automático para outro modelo quando um pedido é recusado
+FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-fable-5-2", "claude-sonnet-5-5"}
 
 
 def _model_gone(r) -> bool:

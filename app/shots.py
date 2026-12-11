@@ -104,7 +104,7 @@ def _same(a: list[int] | None, b: list[int]) -> bool:
 
 
 def step_shots(report: dict, vdir: Path, src: Path | None, pool: list[dict], duration: float,
-               on_progress=None) -> int:
+               on_progress=None, only: list[dict] | None = None, prefix: str = "s") -> int:
     """Para cada passo do relatório, guarda em steps/ o print da tela no horário do passo.
 
     Com o vídeo à mão, tira o quadro exato (em boa resolução); sem ele, usa os quadros já extraídos.
@@ -112,9 +112,12 @@ def step_shots(report: dict, vdir: Path, src: Path | None, pool: list[dict], dur
     """
     sdir = vdir / "steps"
     sdir.mkdir(exist_ok=True)
-    for old in sdir.glob("*.jpg"):
-        old.unlink()
-    steps = [p for s in report.get("secoes", []) for p in s.get("passos", []) if isinstance(p, dict)]
+    if only is None:  # documento inteiro: refaz todos os prints
+        for old in sdir.glob("*.jpg"):
+            old.unlink()
+        steps = [p for s in report.get("secoes", []) for p in s.get("passos", []) if isinstance(p, dict)]
+    else:  # só alguns passos (ex.: uma seção refeita); os prints das outras seções ficam
+        steps = [p for p in only if isinstance(p, dict)]
     for p in steps:
         p.pop("img", None)
         p.pop("img_t", None)
@@ -158,7 +161,7 @@ def step_shots(report: dict, vdir: Path, src: Path | None, pool: list[dict], dur
             im, t = chosen
             th = _thumb(im)
             if not _same(last, th):  # mesma tela do passo anterior: não repete o print
-                name = f"steps/s_{made + 1:03d}.jpg"
+                name = f"steps/{prefix}_{made + 1:03d}.jpg"
                 im.save(vdir / name, "JPEG", quality=80)
                 p["img"], p["img_t"] = name, round(t, 1)
                 made += 1

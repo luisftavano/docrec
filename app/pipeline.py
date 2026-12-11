@@ -11,7 +11,7 @@ from .media import MediaError, fmt_time, probe, run_ffmpeg
 log = logging.getLogger("docrec")
 
 OUTPUTS = ["audio.mp3", "compressed.mp4", "transcript.txt", "transcript.srt", "transcript.json",
-           "summary.md", "report.json", "documento.md", "documento.html", "documento.pdf", "frames.json", "meta.json"]
+           "summary.md", "report.json", "report.prev.json", "documento.md", "documento.html", "documento.pdf", "frames.json", "meta.json"]
 # Ao "refazer só o resumo", estes arquivos são mantidos (transcrição, áudio, quadros, versão comprimida).
 KEEP_ON_REUSE = {"audio.mp3", "compressed.mp4", "transcript.txt", "transcript.srt", "transcript.json", "frames.json", "meta.json"}
 

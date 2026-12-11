@@ -24,7 +24,9 @@ WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")  # tiny, base, small, m
 #    Se a transcrição já usa a Groq, a mesma chave serve (LLM_API_KEY vazio).
 # LLM_PROVIDER: auto (padrão) | anthropic | openai | none
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5")
+# esforço do raciocínio do Claude: low | medium | high | xhigh | max
+ANTHROPIC_EFFORT = os.environ.get("ANTHROPIC_EFFORT", "medium")
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "auto").lower()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "").rstrip("/")
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")

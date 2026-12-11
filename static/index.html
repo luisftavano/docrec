@@ -3,67 +3,65 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DocRec — documente seus vídeos</title>
-  <link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy">
-  <meta name="theme-color" content="#0b0d17">
+  <title>DocRec</title>
+  <link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=18181b">
+  <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <script>try{var t=localStorage.getItem('docrec-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="intro" class="intro" hidden aria-hidden="true"><img id="intro-img" src="/doczin.svg?state=happy&color=18181b&size=160" width="160" height="160" alt=""></div>
+
 <header class="top">
   <div class="wrap top-in">
-    <div class="brand">
-      <img id="mascot" src="/doczin.svg?state=happy&size=52" width="52" height="52" alt="Doczin">
-      <div>
-        <h1>DocRec</h1>
-        <p class="muted">O Doczin documenta seus vídeos: transcrição, quadros, resumo e documento no estilo da sua empresa.</p>
-      </div>
-    </div>
-    <div class="top-right">
-      <button class="theme" id="theme-btn" type="button" aria-label="Alternar tema claro/escuro" title="Alternar tema">🌓</button>
-    </div>
+    <a class="brand" href="#docs" aria-label="DocRec, início">
+      <img id="mascot" src="/doczin.svg?state=happy&color=18181b&size=28" width="28" height="28" alt="Doczin">
+      <span>DocRec</span>
+    </a>
+    <nav class="nav" aria-label="Seções">
+      <a href="#docs" id="nav-docs" class="on">Documentos</a>
+      <a href="#estilo" id="nav-estilo">Aparência</a>
+    </nav>
   </div>
 </header>
-<nav class="nav" aria-label="Seções">
-  <a href="#docs" id="nav-docs" class="on">Documentos</a>
-  <a href="#estilo" id="nav-estilo">Estilo</a>
-</nav>
 
 <main class="wrap" id="view-docs">
   <div id="banners"></div>
 
-  <section class="card" aria-labelledby="enviar">
-    <h2 id="enviar">1. Enviar arquivos</h2>
+  <section class="card new" aria-labelledby="enviar">
+    <h1 class="page-title" id="enviar">Novo documento</h1>
+    <p class="muted lead">Envie a gravação. O Doczin transcreve a fala e escreve o documento com os prints de cada passo.</p>
+
+    <div class="field">
+      <span class="label">Que tipo de gravação é?</span>
+      <div class="seg" id="o-doctype-seg" role="radiogroup" aria-label="Tipo de gravação">
+        <button type="button" data-doctype="treinamento" role="radio">Treinamento</button>
+        <button type="button" data-doctype="reuniao" role="radio">Reunião</button>
+        <button type="button" data-doctype="aula" role="radio">Aula</button>
+        <button type="button" data-doctype="geral" role="radio">Outro</button>
+      </div>
+      <select id="o-doctype" hidden>
+        <option value="geral">Geral</option><option value="aula">Aula</option><option value="reuniao">Reunião</option><option value="treinamento">Treinamento</option>
+      </select>
+    </div>
+    <label class="field">
+      <span class="label">Sobre o que é? <span class="muted">(opcional)</span></span>
+      <textarea id="o-context" rows="2" maxlength="2000" placeholder="Ex.: Treinamento de cadastro de produtos no TOTVS para a equipe do faturamento."></textarea>
+    </label>
+
     <label id="drop" class="drop" tabindex="0">
       <input id="file" type="file" multiple hidden
              accept="video/*,audio/*,.mkv,.avi,.mov,.mp4,.m4v,.webm,.wmv,.flv,.mpg,.mpeg,.ts,.3gp,.mp3,.m4a,.wav,.ogg,.flac">
-      <strong>Arraste os vídeos aqui</strong>
-      <span>ou clique para escolher. Pode ser um, dezenas ou centenas, de qualquer tamanho.</span>
+      <span class="drop-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+      <strong>Arraste o vídeo aqui</strong>
+      <span class="muted">ou</span>
+      <span class="btn primary">Escolher arquivo</span>
     </label>
-    <div id="busy" class="busy" hidden role="status" aria-live="polite">
-      <img id="busy-img" alt="" width="84" height="84">
-      <div><strong id="busy-text"></strong><div class="muted">Pode deixar a página aberta ou fechar: o processamento continua no servidor.</div></div>
-    </div>
     <div id="uploads" class="uploads"></div>
 
-    <details class="opts" open>
-      <summary>Opções do que fazer com cada vídeo</summary>
-      <div class="doc-box">
-        <label>Que tipo de vídeo é?
-          <select id="o-doctype">
-            <option value="geral">Geral</option>
-            <option value="aula">Aula (explicações de um professor)</option>
-            <option value="reuniao">Reunião (decisões e ações)</option>
-            <option value="treinamento">Treinamento ou demonstração de ferramenta (ensinar usuários)</option>
-          </select>
-        </label>
-        <label>Contexto e objetivo do documento
-          <textarea id="o-context" rows="3" maxlength="2000" placeholder="Ex.: Reunião com um consultor apresentando a nova ferramenta. O documento vai ensinar os usuários da empresa a usar a ferramenta, como um manual."></textarea>
-        </label>
-        <p class="hint">Vale para todos os vídeos que você enviar agora. Quanto mais claro o objetivo, melhor o documento.</p>
-      </div>
+    <details class="opts">
+      <summary>Mais opções</summary>
       <div class="grid">
         <fieldset>
           <legend>Transcrição</legend>
@@ -110,8 +108,8 @@
           <label class="chk"><input type="checkbox" id="o-delete"> Apagar o original depois (economiza disco; o resumo ainda pode ser refeito)</label>
         </fieldset>
         <fieldset>
-          <legend>Resumo e pontos-chave (IA)</legend>
-          <label class="chk"><input type="checkbox" id="o-summary"> Montar o documento com resumo, pontos-chave e prints</label>
+          <legend>Documento</legend>
+          <label class="chk"><input type="checkbox" id="o-summary"> Escrever o documento com a IA</label>
           <p class="hint" id="summary-hint"></p>
         </fieldset>
       </div>
@@ -120,21 +118,21 @@
 
   <section class="card" aria-labelledby="biblioteca">
     <div class="lib-head">
-      <h2 id="biblioteca">2. Biblioteca</h2>
-      <input id="search" type="search" placeholder="Buscar dentro das transcrições e resumos…" aria-label="Buscar">
-      <a id="export-all" class="btn" href="/api/export.zip">Baixar toda a documentação (.zip)</a>
+      <h2 id="biblioteca">Documentos</h2>
+      <input id="search" type="search" placeholder="Buscar" aria-label="Buscar nos documentos e transcrições">
     </div>
+    <div id="busy" class="busy" hidden role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span id="busy-text"></span></div>
     <div id="list" class="list"></div>
-    <div id="empty" class="empty" hidden><img id="empty-img" src="/doczin.svg?state=sleep&size=96" width="96" height="96" alt=""><p id="empty-text" class="muted">Nenhum vídeo ainda. Envie o primeiro acima.</p></div>
+    <div id="empty" class="empty" hidden><img id="empty-img" src="/doczin.svg?state=sleep&color=a1a1aa&size=64" width="64" height="64" alt=""><p id="empty-text" class="muted">Nenhum documento ainda.</p></div>
+    <div class="lib-foot"><a id="export-all" class="link" href="/api/export.zip">Baixar todos os documentos (.zip)</a></div>
   </section>
 </main>
-
 
 <main class="wrap" id="view-estilo" hidden>
   <div class="style-head">
     <div>
-      <h2 class="big">Estilo da documentação</h2>
-      <p class="muted">Defina uma vez como os documentos devem ficar: logo, cores, fontes e jeito de escrever. A prévia mostra o resultado.</p>
+      <h1 class="page-title">Aparência do documento</h1>
+      <p class="muted">Defina uma vez como os documentos saem: logo, cores, fontes e jeito de escrever.</p>
     </div>
     <div class="style-actions">
       <span id="dirty" class="muted" hidden>Alterações não salvas</span>
@@ -197,7 +195,7 @@
       </fieldset>
 
       <fieldset>
-        <legend>Como o Doczin escreve (resumo com IA)</legend>
+        <legend>Como o Doczin escreve</legend>
         <div class="two">
           <label>Idioma da documentação
             <select id="st-lang"><option value="pt-BR">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option></select>
@@ -222,7 +220,7 @@
           <textarea id="st-vocab" rows="2" maxlength="600" placeholder="Ex.: TOTVS, TOTVS RM, Libercon, DOPP, NCM, Back Office"></textarea>
         </label>
         <span class="hint">Separe por vírgula. A transcrição e o resumo passam a escrever esses nomes do jeito certo.</span>
-        <span class="hint">Vale para os próximos resumos. Para refazer um resumo já gerado, reprocese o vídeo (isso gasta tokens). O visual (cores, fontes, logo) você aplica nos documentos antigos sem gastar nada.</span>
+        <span class="hint">Vale para os próximos resumos. Para refazer um resumo já gerado, reprocesse o vídeo (isso gasta tokens). O visual (cores, fontes, logo) você aplica nos documentos antigos sem gastar nada.</span>
       </fieldset>
 
       <div class="style-foot">
@@ -241,16 +239,11 @@
 
 <div id="modal" class="modal" hidden>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="m-title">
-    <button id="m-close" class="x" aria-label="Fechar">×</button>
+    <button id="m-close" class="x" aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div id="m-body"></div>
   </div>
 </div>
 
-<script>
-(function(){var b=document.getElementById('theme-btn');if(!b)return;
-b.addEventListener('click',function(){var r=document.documentElement,n=r.dataset.theme==='light'?'dark':'light';r.dataset.theme=n;
-document.querySelector('meta[name=theme-color]').content=n==='light'?'#f4f5fb':'#0b0d17';try{localStorage.setItem('docrec-theme',n);}catch(e){}});})();
-</script>
 <script src="app.js"></script>
 </body>
 </html>

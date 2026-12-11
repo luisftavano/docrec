@@ -6,27 +6,21 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Doczin: o mascote muda de expressão conforme o que está acontecendo.
-  const dzUrl = (state, size = 52, color) => `/doczin.svg?state=${state}&size=${size}` + (color ? `&color=${color}` : '');
+  const DZ = '18181b';
+  const dzUrl = (state, size = 28, color = DZ) => `/doczin.svg?state=${state}&size=${size}&color=${color}`;
   let mascotState = 'happy';
   let dragging = false;
-  function setMascot(state) { if (state !== mascotState) { mascotState = state; $('#mascot').src = dzUrl(state, 52); } }
+  function setMascot(state) { if (state !== mascotState) { mascotState = state; $('#mascot').src = dzUrl(state, 28); } }
   function updateMascot() {
-    const busy = uploads.some((u) => u.status === 'up') || videos.some((v) => v.status === 'processing' || v.status === 'queued');
-    setMascot(dragging ? 'wow' : busy ? 'working' : 'happy');
-    // faixa com o Doczin grande "carregando" enquanto há envio ou processamento
-    const box = document.getElementById('busy');
-    if (box) {
-      const up = uploads.filter((u) => u.status === 'up').length;
-      const proc = videos.filter((v) => v.status === 'processing' || v.status === 'queued').length;
-      box.hidden = !(up || proc);
-      if (up || proc) {
-        const parts = [];
-        if (up) parts.push(`enviando ${up} arquivo${up > 1 ? 's' : ''}`);
-        if (proc) parts.push(`processando ${proc} vídeo${proc > 1 ? 's' : ''}`);
-        document.getElementById('busy-text').textContent = 'O Doczin está ' + parts.join(' e ') + '…';
-        const img = document.getElementById('busy-img');
-        if (!img.dataset.on) { img.src = dzUrl('working', 84); img.dataset.on = '1'; }
-      } else { document.getElementById('busy-img').dataset.on = ''; }
+    const up = uploads.filter((u) => u.status === 'up').length;
+    const proc = videos.filter((v) => v.status === 'processing' || v.status === 'queued').length;
+    setMascot(dragging ? 'wow' : (up || proc) ? 'working' : 'happy');
+    $('#busy').hidden = !(up || proc);
+    if (up || proc) {
+      const parts = [];
+      if (up) parts.push(`enviando ${up} arquivo${up > 1 ? 's' : ''}`);
+      if (proc) parts.push(`preparando ${proc} documento${proc > 1 ? 's' : ''}`);
+      $('#busy-text').textContent = 'O Doczin está ' + parts.join(' e ') + '. Pode fechar a página, ele continua.';
     }
   }
 
@@ -52,7 +46,7 @@
 
   // ------------------------------------------------------------ opções
   const OPT_IDS = { transcribe: 'o-transcribe', language: 'o-language', whisper_model: 'o-model', frames: 'o-frames', frames_max: 'o-frames-max', compress: 'o-compress', compress_height: 'o-height', delete_original: 'o-delete', summary: 'o-summary', doc_type: 'o-doctype', context: 'o-context' };
-  const DEFAULTS = { transcribe: true, language: 'auto', whisper_model: '', frames: true, frames_max: 60, compress: false, compress_height: '720', delete_original: false, summary: true, doc_type: 'geral', context: '' };
+  const DEFAULTS = { transcribe: true, language: 'auto', whisper_model: '', frames: true, frames_max: 60, compress: false, compress_height: '720', delete_original: false, summary: true, doc_type: 'treinamento', context: '' };
 
   function readOptions() {
     const o = {};
@@ -71,6 +65,11 @@
       const el = $('#' + id);
       if (el.type === 'checkbox') el.checked = !!o[k]; else el.value = o[k];
     }
+    setDocType(o.doc_type);
+  }
+  function setDocType(v) {
+    $('#o-doctype').value = v;
+    document.querySelectorAll('[data-doctype]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.doctype === v)));
   }
   function saveOptions() { try { const o = readOptions(); delete o.context; localStorage.setItem('docrec-options', JSON.stringify(o)); } catch { /* ignora */ } }
 
@@ -85,7 +84,7 @@
     if (!cfg.transcribe.ok) $('#o-transcribe').checked = false;
     $('#o-summary').disabled = !cfg.summary;
     if (!cfg.summary) $('#o-summary').checked = false;
-    $('#summary-hint').textContent = cfg.summary ? `IA: ${cfg.summary_by}. Lê a transcrição e escreve o documento; usa limite/tokens só nesta etapa.` : 'Desativado: configure uma IA de texto no servidor (veja o README).';
+    $('#summary-hint').textContent = cfg.summary ? `Quem escreve: ${cfg.summary_by}.` : 'Desativado: configure uma IA de texto no servidor (veja o README).';
   }
 
   // ------------------------------------------------------------ upload
@@ -162,15 +161,15 @@
   function badge(v) {
     if (v.status === 'done') return '<span class="badge done">Pronto</span>';
     if (v.status === 'error') return '<span class="badge error">Erro</span>';
-    if (v.status === 'queued') return '<span class="badge">Na fila</span>';
-    return `<span class="badge">${esc(v.step || 'Processando')} ${Math.round(v.progress * 100)}%</span>`;
+    if (v.status === 'queued') return '<span class="badge work">Na fila</span>';
+    return `<span class="badge work">${esc(v.step || 'Processando')} ${Math.round(v.progress * 100)}%</span>`;
   }
   const snippet = (s) => esc(s).replace(/\[\[/g, '<mark>').replace(/\]\]/g, '</mark>');
 
   function renderList() {
     $('#empty').hidden = videos.length > 0;
-    $('#empty-text').textContent = query ? 'Nada encontrado para essa busca.' : 'Nenhum vídeo ainda. Envie o primeiro acima.';
-    $('#empty-img').src = dzUrl(query ? 'sad' : 'sleep', 96);
+    $('#empty-text').textContent = query ? 'Nada encontrado para essa busca.' : 'Nenhum documento ainda. Envie a primeira gravação acima.';
+    $('#empty-img').src = dzUrl(query ? 'sad' : 'sleep', 64, 'a1a1aa');
     $('#list').innerHTML = videos.map((v) => `
       <div class="row" data-open="${v.id}" tabindex="0">
         <div><div class="title">${esc(v.name)}</div>
@@ -197,10 +196,16 @@
     return out + (inList ? '</ul>' : '');
   };
 
+  // ------------------------------------------------------------ detalhe do documento + Doczin
+  const chats = {};
+  let dz = { sections: [], can_undo: false, busy: false, form: null };
+  let docVer = 0;
+  const chatFor = (id) => (chats[id] = chats[id] || []);
+
   async function openVideo(id) {
-    openId = id; tab = 'resumo';
+    openId = id; tab = 'doc'; dz = { sections: [], can_undo: false, busy: false, form: null };
     $('#modal').hidden = false; document.body.style.overflow = 'hidden';
-    $('#m-body').innerHTML = '<p class="muted">Carregando…</p>';
+    $('#m-body').innerHTML = '<div class="state muted">Abrindo…</div>';
     await loadDetail(true);
   }
 
@@ -211,78 +216,205 @@
     try {
       const d = await api(`/api/videos/${openId}`);
       const changed = !detail || detail.status !== d.status || detail.step !== d.step || force;
+      const progressOnly = !changed && detail && detail.progress !== d.progress;
       detail = d;
-      if (changed) renderModal();
-    } catch (e) { $('#m-body').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+      if (changed) { renderModal(); if (d.status === 'done') loadDz(); }
+      else if (progressOnly) { const b = $('#m-bar'); if (b) b.style.width = `${Math.round(d.progress * 100)}%`; const p = $('#m-pct'); if (p) p.textContent = `${Math.round(d.progress * 100)}%`; }
+    } catch (e) { $('#m-body').innerHTML = `<div class="state err">${esc(e.message)}</div>`; }
   }
 
   function renderModal() {
     const d = detail; const m = d.meta || {};
-    const chips = [fmtBytes(d.size), d.duration ? fmtTime(d.duration) : '', m.width ? `${m.width}×${m.height}` : (d.is_audio_only ? 'somente áudio' : ''), d.language && `idioma: ${d.language}`, m.container].filter(Boolean);
-    const player = d.playable ? (d.is_audio_only
-      ? `<audio id="player" controls preload="metadata" src="/files/${d.id}/${d.playable}"></audio>`
-      : `<video id="player" controls preload="metadata" src="/files/${d.id}/${d.playable}"></video>`)
-      : (d.status === 'done' ? (d.original ? '<p class="muted">Este formato não toca no navegador. Marque “Converter para mp4” e reprocese, ou baixe o original na aba Arquivos.</p>' : '<p class="muted">O vídeo original foi apagado. A transcrição, os quadros e o documento continuam aqui.</p>') : '');
-    const state = d.status === 'error' ? `<div class="err-row"><img src="${dzUrl('sad', 56)}" width="56" height="56" alt=""><p class="err"><b>Erro:</b> ${esc(d.error)}</p></div>`
-      : (d.status === 'processing' || d.status === 'queued') ? `<p class="muted">${esc(d.step || 'Na fila')} · ${Math.round(d.progress * 100)}%</p><div class="bar"><i style="width:${Math.round(d.progress * 100)}%"></i></div>` : '';
-    const warn = d.warning ? `<p class="warn">${esc(d.warning)}</p>` : '';
-    const tabs = [['resumo', 'Resumo'], ['transcricao', 'Transcrição'], ['quadros', `Quadros (${d.frames.length})`], ['arquivos', 'Arquivos']];
-    $('#m-body').innerHTML = `
-      <h3 class="m-title" id="m-title">${esc(d.name)}</h3>
-      <div class="chips">${chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
-      ${state}${warn}${player}
-      ${d.status === 'done' ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div><div id="m-content"></div>` : ''}
-      <div class="actions">
-        ${(d.status === 'done' || d.status === 'error') && d.original ? '<button class="btn" data-act="retry" title="Usa as opções que estão na tela principal">Reprocessar com as opções da tela</button>' : ''}
-        ${d.docs && d.docs.pdf ? `<a class="btn primary" href="/files/${d.id}/documento.pdf" target="_blank" rel="noopener">Abrir o PDF</a>` : ''}
-        ${d.status === 'done' && d.segments && d.segments.length ? '<button class="btn primary" data-act="resum" title="Usa o tipo e o contexto que estão na tela principal; não transcreve de novo">Refazer só o resumo</button>' : ''}
-        ${d.status === 'done' ? `<button class="btn" data-act="rebuild" title="Aplica o estilo salvo, sem gastar tokens">Refazer o documento com o estilo atual</button>` : ''}
-        ${d.status === 'done' ? `<a class="btn" href="/api/videos/${d.id}/export.zip">Baixar documentação (.zip)</a>` : ''}
-        ${d.status === 'done' && d.can_drop_original ? `<button class="btn" data-act="drop-original" title="Libera espaço no servidor. O resumo, a transcrição, os quadros e o documento continuam, e dá para refazer o resumo depois.">Apagar só o vídeo original (${fmtBytes(d.size)})</button>` : ''}
-        <button class="btn danger" data-act="delete" ${d.status === 'processing' ? 'disabled' : ''}>Apagar</button>
+    const sub = [d.duration ? fmtTime(d.duration) : '', fmtBytes(d.size), m.width ? `${m.width}×${m.height}` : (d.is_audio_only ? 'somente áudio' : '')].filter(Boolean).join(' · ');
+    const head = `<div class="m-head"><h3 class="m-title" id="m-title">${esc(d.name)}</h3><div class="m-sub">${esc(sub)}</div></div>`;
+    if (d.status === 'processing' || d.status === 'queued') {
+      const pct = Math.round(d.progress * 100);
+      $('#m-body').innerHTML = `${head}<div class="state"><div style="display:flex;gap:12px;align-items:center"><img src="${dzUrl('working', 40)}" width="40" height="40" alt="">
+        <div><b>${esc(d.step || 'Na fila')}</b> <span class="muted" id="m-pct">${pct}%</span><div class="muted">O Doczin está preparando o documento. Pode fechar esta janela.</div></div></div>
+        <div class="bar"><i id="m-bar" style="width:${pct}%"></i></div></div>`;
+      return;
+    }
+    if (d.status === 'error') {
+      $('#m-body').innerHTML = `${head}<div class="state"><div class="err-box"><img src="${dzUrl('sad', 32)}" width="32" height="32" alt=""><div><b>Não deu certo.</b><br>${esc(d.error)}</div></div>
+        <div style="display:flex;gap:8px;margin-top:14px">${d.original ? '<button class="btn" data-act="retry">Tentar de novo</button>' : ''}<button class="btn danger" data-act="delete">Apagar</button></div></div>`;
+      return;
+    }
+    const tabs = [['doc', 'Documento'], ['transcricao', 'Transcrição'], ['video', d.is_audio_only ? 'Áudio' : 'Vídeo e prints'], ['arquivos', 'Arquivos']];
+    $('#m-body').innerHTML = `${head}
+      ${d.warning ? `<div class="notice">${esc(d.warning)}</div>` : ''}
+      <div class="m-main">
+        <section class="m-doc">
+          <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}" role="tab">${l}</button>`).join('')}</div>
+          <div id="m-content"></div>
+          <div class="m-foot">
+            ${d.docs && d.docs.pdf ? `<a class="btn primary" href="/files/${d.id}/documento.pdf" target="_blank" rel="noopener">Abrir PDF</a>` : ''}
+            <a class="btn" href="/api/videos/${d.id}/export.zip">Baixar .zip</a>
+            <span class="grow"></span>
+            <details class="more"><summary class="btn ghost">Mais</summary><div class="more-menu">
+              <button data-act="rebuild">Aplicar a aparência atual</button>
+              ${d.original ? '<button data-act="retry">Processar tudo de novo (transcreve outra vez)</button>' : ''}
+              <hr>
+              ${d.can_drop_original ? `<button data-act="drop-original">Apagar só o vídeo original (${fmtBytes(d.size)})</button>` : ''}
+              <button class="danger" data-act="delete">Apagar documento</button>
+            </div></details>
+          </div>
+        </section>
+        <aside class="dz" aria-label="Doczin">
+          <div class="dz-head"><img id="dz-face" src="${dzUrl('happy', 32)}" width="32" height="32" alt=""><div><b>Doczin</b><span>Ajusta e tira dúvidas sobre este documento</span></div></div>
+          <div class="dz-quick" id="dz-quick"></div>
+          <div id="dz-form"></div>
+          <div class="dz-log" id="dz-log" aria-live="polite"></div>
+          <form class="dz-input" id="dz-input" autocomplete="off">
+            <textarea id="dz-text" rows="1" maxlength="1500" placeholder="${cfg.summary ? 'Pergunte ou peça um ajuste…' : 'O chat precisa de uma IA configurada no servidor.'}" ${cfg.summary ? '' : 'disabled'}></textarea>
+            <button class="btn primary" type="submit" ${cfg.summary ? '' : 'disabled'}>Enviar</button>
+          </form>
+        </aside>
       </div>`;
-    if (d.status === 'done') renderTab();
+    renderTab(); renderDz();
   }
 
   function renderTab() {
     const d = detail; const box = $('#m-content'); if (!box) return;
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-    if (tab === 'resumo') {
-      box.innerHTML = d.summary ? `<div class="md">${md(d.summary)}</div>` : '<p class="muted">Sem resumo. Marque “Montar o documento com resumo…” nas opções e use “Refazer só o resumo”.</p>';
+    box.className = tab === 'doc' && d.docs && d.docs.html ? '' : 'pad';
+    if (tab === 'doc') {
+      box.innerHTML = d.docs && d.docs.html ? `<iframe class="docframe" id="docframe" title="Documento" src="/files/${d.id}/documento.html?v=${docVer}"></iframe>`
+        : (d.summary ? `<div class="md">${md(d.summary)}</div>` : '<p class="muted">Este item ainda não tem documento. Peça ao Doczin para “Refazer tudo”.</p>');
     } else if (tab === 'transcricao') {
       if (!d.segments.length) { box.innerHTML = '<p class="muted">Sem transcrição para este arquivo.</p>'; return; }
-      box.innerHTML = `<input class="find" id="find" type="search" placeholder="Procurar nesta transcrição…"><div id="segs"></div>`;
+      box.innerHTML = `<input class="find" id="find" type="search" placeholder="Procurar na transcrição"><div id="segs"></div>`;
       const draw = (q) => {
         const rx = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi') : null;
         $('#segs').innerHTML = d.segments.filter((s) => !rx || (rx.lastIndex = 0, rx.test(s.text))).map((s) =>
-          `<div class="seg"><button class="ts" data-seek="${s.start}">${fmtTime(s.start)}</button><span>${rx ? esc(s.text).replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (x) => `<mark>${x}</mark>`) : esc(s.text)}</span></div>`).join('') || '<p class="muted">Nada encontrado.</p>';
+          `<div class="seg-line"><button class="ts" data-seek="${s.start}">${fmtTime(s.start)}</button><span>${rx ? esc(s.text).replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (x) => `<mark>${x}</mark>`) : esc(s.text)}</span></div>`).join('') || '<p class="muted">Nada encontrado.</p>';
       };
       draw(''); $('#find').addEventListener('input', (e) => draw(e.target.value.trim()));
-    } else if (tab === 'quadros') {
-      box.innerHTML = d.frames.length ? `<div class="frames">${d.frames.map((f) => `<figure data-seek="${f.t}"><img loading="lazy" src="/files/${d.id}/${f.file}" alt="Quadro em ${fmtTime(f.t)}"><figcaption>${fmtTime(f.t)}</figcaption></figure>`).join('')}</div>` : '<p class="muted">Sem quadros extraídos.</p>';
+    } else if (tab === 'video') {
+      const player = d.playable ? (d.is_audio_only
+        ? `<audio id="player" controls preload="metadata" src="/files/${d.id}/${d.playable}"></audio>`
+        : `<video id="player" controls preload="metadata" src="/files/${d.id}/${d.playable}"></video>`)
+        : (d.original ? '<p class="muted">Este formato não toca no navegador. Baixe o original na aba Arquivos.</p>' : '<p class="muted">O vídeo original foi apagado para liberar espaço. O documento e a transcrição continuam aqui.</p>');
+      const frames = d.frames.length ? `<div class="frames">${d.frames.map((f) => `<figure data-seek="${f.t}"><img loading="lazy" src="/files/${d.id}/${f.file}" alt="Quadro em ${fmtTime(f.t)}"><figcaption>${fmtTime(f.t)}</figcaption></figure>`).join('')}</div>` : '';
+      box.innerHTML = player + frames;
     } else {
       const f = (name, label) => `<a href="/files/${d.id}/${name}?download=1">${label}</a>`;
-      const items = [f('documento.md', 'Documento em texto (documento.md)'), f('transcript.txt', 'Transcrição com horários (.txt)'), f('transcript.srt', 'Legendas (.srt)')];
-      if (d.docs && d.docs.html) items.unshift(f('documento.html', 'Documento em HTML, no estilo da empresa'));
-      if (d.docs && d.docs.pdf) items.unshift(f('documento.pdf', 'Documento em PDF, no estilo da empresa'));
-      if (d.summary) items.push(f('summary.md', 'Resumo (.md)'));
+      const items = [f('documento.md', 'Documento em texto (.md)'), f('transcript.txt', 'Transcrição com horários (.txt)'), f('transcript.srt', 'Legendas (.srt)')];
+      if (d.docs && d.docs.html) items.unshift(f('documento.html', 'Documento em HTML'));
+      if (d.docs && d.docs.pdf) items.unshift(f('documento.pdf', 'Documento em PDF'));
       if (d.compressed) items.push(f(d.compressed, 'Vídeo convertido (mp4)'));
       if (d.original) items.push(f(d.original, 'Arquivo original'));
-      items.push(`<a href="/api/videos/${d.id}/export.zip?video=1">Tudo em .zip, com o mp4 convertido</a>`);
+      items.push(`<a href="/api/videos/${d.id}/export.zip?video=1">Tudo em .zip, com o vídeo</a>`);
       box.innerHTML = `<div class="files">${items.join('')}</div>`;
     }
   }
 
+  // ---- Doczin: ações fixas + conversa
+  async function loadDz() {
+    try { const r = await api(`/api/videos/${openId}/doczin`); dz.sections = r.sections; dz.can_undo = r.can_undo; renderDz(); } catch { /* painel continua com o básico */ }
+  }
+
+  const QUICK = [['replace', 'Corrigir um nome'], ['redo', 'Refazer uma seção'], ['remove', 'Tirar uma seção'], ['shorten', 'Deixar mais curto'], ['undo', 'Desfazer'], ['resum', 'Refazer tudo']];
+  function renderDz() {
+    const q = $('#dz-quick'); if (!q) return;
+    const ai = !!cfg.summary, hasSec = dz.sections.length > 0;
+    const off = { replace: false, redo: !ai || !hasSec, remove: !hasSec, shorten: !ai, undo: !dz.can_undo, resum: !ai || !(detail.segments && detail.segments.length) };
+    q.innerHTML = QUICK.map(([k, l]) => `<button class="chip-btn" data-dz="${k}" ${dz.busy || off[k] ? 'disabled' : ''}>${l}</button>`).join('');
+    const secOpts = dz.sections.map((s) => `<option value="${s.i}">${esc(s.titulo)} (${fmtTime(s.inicio)})</option>`).join('');
+    const f = dz.form;
+    $('#dz-form').innerHTML = !f ? '' : `<form class="dz-form" id="dz-action-form">
+      ${f === 'replace' ? `<span class="label">Trocar no documento todo</span><input type="text" id="dz-old" placeholder="Palavra errada, ex.: TOTS" maxlength="120" required><input type="text" id="dz-new" placeholder="Como deve ficar, ex.: TOTVS" maxlength="120" required>` : ''}
+      ${f === 'redo' || f === 'remove' ? `<span class="label">${f === 'redo' ? 'Qual seção o Doczin deve reescrever a partir do vídeo?' : 'Qual seção tirar do documento?'}</span><select id="dz-sec">${secOpts}</select>` : ''}
+      <div class="row2"><button type="button" class="btn small ghost" data-dz-cancel>Cancelar</button><button class="btn small primary" type="submit" ${dz.busy ? 'disabled' : ''}>${f === 'replace' ? 'Trocar' : f === 'redo' ? 'Refazer seção' : 'Tirar seção'}</button></div></form>`;
+    renderLog();
+    const face = $('#dz-face'); if (face) face.src = dzUrl(dz.busy ? 'working' : 'happy', 32);
+  }
+
+  function renderLog() {
+    const log = $('#dz-log'); if (!log) return;
+    const msgs = chatFor(openId);
+    log.innerHTML = (msgs.length ? '' : `<p class="dz-empty">Use os botões acima para ajustar o documento, ou pergunte algo, por exemplo: “Quais são os passos para cadastrar um produto?”</p>`)
+      + msgs.map((m, i) => {
+        if (m.role === 'note') return `<div class="msg note">${esc(m.text)}</div>`;
+        if (m.role === 'user') return `<div class="msg me">${esc(m.text)}</div>`;
+        const act = m.action && !m.done ? `<div class="act"><button class="btn small primary" data-dz-apply="${i}" ${dz.busy ? 'disabled' : ''}>${esc(actionLabel(m.action))}</button><button class="btn small ghost" data-dz-skip="${i}">Agora não</button></div>` : '';
+        return `<div class="msg dz-msg ${m.error ? 'err-msg' : ''}">${esc(m.text)}${act}</div>`;
+      }).join('')
+      + (dz.thinking ? '<div class="msg dz-msg"><span class="typing"><i></i><i></i><i></i></span></div>' : '');
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function actionLabel(a) {
+    const sec = (i) => (dz.sections[i] ? `“${dz.sections[i].titulo}”` : `a seção ${i + 1}`);
+    return { replace: `Trocar “${a.old}” por “${a.new}”`, remove_section: `Tirar ${sec(a.section)}`, redo_section: `Refazer ${sec(a.section)}`, shorten: 'Deixar mais curto', undo: 'Desfazer a última mudança' }[a.type] || 'Aplicar';
+  }
+
+  const WORKING = { replace: 'Trocando os termos…', remove_section: 'Tirando a seção…', redo_section: 'Reescrevendo a seção a partir do vídeo. Pode levar um minuto…', shorten: 'Deixando o texto mais curto…', undo: 'Desfazendo…' };
+  async function runAction(body) {
+    const id = openId, log = chatFor(id);
+    dz.busy = true; dz.form = null; log.push({ role: 'note', text: WORKING[body.action] || 'Ajustando…' }); renderDz();
+    try {
+      const r = await api(`/api/videos/${id}/doczin`, { method: 'POST', json: body });
+      log.push({ role: 'assistant', text: r.message + (r.problems && r.problems.length ? `\n(${r.problems.join(' ')})` : '') });
+      if (openId === id) { dz.sections = r.sections; dz.can_undo = r.can_undo; docVer++; try { detail = await api(`/api/videos/${id}`); } catch { /* mantém */ } if (tab === 'doc') renderTab(); }
+    } catch (e) { log.push({ role: 'assistant', text: e.message, error: true }); }
+    dz.busy = false; if (openId === id) renderDz();
+  }
+
+  async function sendChat(text) {
+    const id = openId, log = chatFor(id);
+    log.push({ role: 'user', text }); dz.thinking = true; renderLog();
+    try {
+      const msgs = log.filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.error).map((m) => ({ role: m.role, text: m.text }));
+      const r = await api(`/api/videos/${id}/doczin/chat`, { method: 'POST', json: { messages: msgs } });
+      log.push({ role: 'assistant', text: r.reply, action: r.action });
+    } catch (e) { log.push({ role: 'assistant', text: e.message, error: true }); }
+    dz.thinking = false; if (openId === id) renderLog();
+  }
+
+  document.addEventListener('submit', (e) => {
+    if (e.target.id === 'dz-input') {
+      e.preventDefault(); const t = $('#dz-text'); const text = t.value.trim();
+      if (text && !dz.thinking) { t.value = ''; sendChat(text); }
+    } else if (e.target.id === 'dz-action-form') {
+      e.preventDefault();
+      if (dz.form === 'replace') runAction({ action: 'replace', old: $('#dz-old').value.trim(), new: $('#dz-new').value.trim() });
+      else runAction({ action: dz.form === 'redo' ? 'redo_section' : 'remove_section', section: Number($('#dz-sec').value) });
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.target.id === 'dz-text' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#dz-input').requestSubmit(); }
+  });
+
   // ------------------------------------------------------------ eventos
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-open],[data-tab],[data-seek],[data-act],[data-retry-up]');
+    const t = e.target.closest('[data-open],[data-tab],[data-seek],[data-act],[data-retry-up],[data-dz],[data-dz-cancel],[data-dz-apply],[data-dz-skip],[data-doctype]');
     if (!t) return;
+    if (t.dataset.doctype) { setDocType(t.dataset.doctype); saveOptions(); return; }
+    if (t.dataset.dz) {
+      const k = t.dataset.dz;
+      if (k === 'replace' || k === 'redo' || k === 'remove') { dz.form = dz.form === k ? null : k; renderDz(); const first = $('#dz-old') || $('#dz-sec'); if (first) first.focus(); return; }
+      if (k === 'shorten') return runAction({ action: 'shorten' });
+      if (k === 'undo') return runAction({ action: 'undo' });
+      if (k === 'resum') {
+        if (!confirm('Refazer o documento todo a partir da transcrição? Leva alguns minutos, e os ajustes feitos aqui se perdem.')) return;
+        try { await api(`/api/videos/${openId}/retry`, { method: 'POST', json: { options: { summary: true, reuse_transcript: true } } }); await loadDetail(true); refresh(); } catch (err) { alert(err.message); }
+        return;
+      }
+    }
+    if (t.dataset.dzCancel !== undefined) { dz.form = null; return renderDz(); }
+    if (t.dataset.dzSkip !== undefined) { const m = chatFor(openId)[Number(t.dataset.dzSkip)]; if (m) m.done = true; return renderLog(); }
+    if (t.dataset.dzApply !== undefined) {
+      const m = chatFor(openId)[Number(t.dataset.dzApply)]; if (!m || !m.action) return;
+      m.done = true; const a = m.action;
+      return runAction({ action: a.type, old: a.old, new: a.new, section: a.section });
+    }
     if (t.dataset.open) return openVideo(t.dataset.open);
     if (t.dataset.tab) { tab = t.dataset.tab; return renderTab(); }
     if (t.dataset.seek) { const p = $('#player'); if (p) { p.currentTime = Number(t.dataset.seek); p.play().catch(() => {}); p.scrollIntoView({ block: 'nearest' }); } return; }
     if (t.dataset.retryUp !== undefined) { const u = uploads[Number(t.dataset.retryUp)]; if (u) { u.status = 'wait'; renderUploads(); if (!uploading) runUploads(); } return; }
     if (t.dataset.act === 'retry') {
-      try { await api(`/api/videos/${openId}/retry`, { method: 'POST', json: { options: readOptions() } }); await loadDetail(true); refresh(); } catch (err) { alert(err.message); }
+      if (!confirm('Processar de novo desde o começo? A fala é transcrita outra vez e o documento é refeito. Pode levar bastante tempo em vídeos longos.')) return;
+      try { await api(`/api/videos/${openId}/retry`, { method: 'POST', json: { options: {} } }); await loadDetail(true); refresh(); } catch (err) { alert(err.message); }
     }
     if (t.dataset.act === 'resum') {
       try {
@@ -298,14 +430,14 @@
       return;
     }
     if (t.dataset.act === 'rebuild') {
-      t.disabled = true; t.textContent = 'Refazendo…';
+      t.disabled = true; t.textContent = 'Aplicando…'; docVer++;
       try {
         const r = await api(`/api/videos/${openId}/rebuild-docs`, { method: 'POST' });
         if (!r.ok) alert((r.problems || []).join(' '));
         await loadDetail(true);
       } catch (err) { alert(err.message); }
     }
-    if (t.dataset.act === 'delete' && confirm('Apagar este vídeo e toda a documentação dele? Não dá para desfazer.')) {
+    if (t.dataset.act === 'delete' && confirm('Apagar este documento, a transcrição e o vídeo? Não dá para desfazer.')) {
       try { await api(`/api/videos/${openId}`, { method: 'DELETE' }); closeModal(); refresh(); } catch (err) { alert(err.message); }
     }
   });
@@ -499,7 +631,36 @@
   }
   window.addEventListener('hashchange', route);
 
+  // ------------------------------------------------------------ entrada do Doczin
+  // Na primeira abertura da aba, o Doczin cai balançando como uma folha de papel e pousa no lugar do logo.
+  function intro() {
+    let seen = false;
+    try { seen = sessionStorage.getItem('docrec-intro') === '1'; sessionStorage.setItem('docrec-intro', '1'); } catch { /* sem storage */ }
+    if (seen || !document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = $('#intro'), img = $('#intro-img'), logo = $('#mascot');
+    box.hidden = false; logo.style.visibility = 'hidden';
+    const vh = innerHeight;
+    const fall = img.animate([
+      { transform: `translate(-60px, ${-vh * 0.62}px) rotate(-14deg)`, opacity: 0 },
+      { transform: `translate(46px, ${-vh * 0.36}px) rotate(11deg)`, opacity: 1, offset: 0.28 },
+      { transform: `translate(-34px, ${-vh * 0.14}px) rotate(-8deg)`, offset: 0.55 },
+      { transform: 'translate(16px, -12px) rotate(4deg)', offset: 0.8 },
+      { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+    ], { duration: 1500, easing: 'cubic-bezier(.37,0,.63,1)', fill: 'forwards' });
+    fall.finished.then(() => {
+      const a = img.getBoundingClientRect(), b = logo.getBoundingClientRect();
+      const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2), sc = b.width / a.width;
+      box.animate([{ backgroundColor: getComputedStyle(box).backgroundColor }, { backgroundColor: 'rgba(250,250,250,0)' }], { duration: 650, easing: 'ease-out', fill: 'forwards' });
+      return img.animate([
+        { transform: 'translate(0,0) rotate(0deg) scale(1)' },
+        { transform: `translate(${dx * 0.55}px, ${dy * 0.45}px) rotate(-6deg) scale(${(1 + sc) / 2})`, offset: 0.6 },
+        { transform: `translate(${dx}px, ${dy}px) rotate(0deg) scale(${sc})` },
+      ], { duration: 750, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }).finished;
+    }).finally(() => { logo.style.visibility = ''; box.hidden = true; });
+  }
+
   // ------------------------------------------------------------ início
+  intro();
   (async () => {
     loadOptions();
     try { cfg = await api('/api/config'); } catch { /* usa padrão */ }

@@ -25,7 +25,7 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
 from . import brand as brandmod
-from . import config, db, doczin, pipeline, render, summarize, transcribe
+from . import actions, config, db, doczin, pipeline, render, summarize, transcribe
 
 log = logging.getLogger("docrec")
 logging.basicConfig(level=logging.INFO)
@@ -115,21 +115,21 @@ def _login_page(error: str = "") -> HTMLResponse:
 
 LOGIN_HTML = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Entrar no DocRec</title>
-<link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy"><meta name="theme-color" content="#0b0d17">
+<link rel="icon" type="image/svg+xml" href="/doczin.svg?state=happy&color=18181b"><meta name="theme-color" content="#fafafa">
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d17;color:#e8eaf6;
-font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px}
-form{width:100%;max-width:340px;background:#151933;border:1px solid #262b52;border-radius:18px;padding:28px;text-align:center}
-img{display:block;margin:0 auto 8px}h1{margin:0 0 4px;font-size:22px}p{margin:0 0 18px;color:#a3a8cc;font-size:14px}
-label{display:block;text-align:left;font-size:13px;color:#a3a8cc;margin-bottom:6px}
-input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid #2f3566;background:#0b0d17;color:#e8eaf6;font-size:16px}
-input:focus{outline:2px solid #6366f1;border-color:transparent}
-button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:10px;background:#4f46e5;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
-button:hover{background:#4338ca}.err{color:#fca5a5;margin:12px 0 0}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fafafa;color:#09090b;
+font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px}
+form{width:100%;max-width:340px;background:#fff;border:1px solid #e4e4e7;border-radius:12px;padding:28px}
+img{display:block;margin:0 0 14px}h1{margin:0 0 4px;font-size:20px;font-weight:600}p{margin:0 0 20px;color:#71717a}
+label{display:block;font-weight:500;margin-bottom:6px}
+input{width:100%;padding:9px 11px;border-radius:8px;border:1px solid #d4d4d8;background:#fff;color:#09090b;font:inherit;font-size:15px}
+input:focus{outline:none;border-color:#18181b;box-shadow:0 0 0 3px rgba(24,24,27,.12)}
+button{margin-top:14px;width:100%;padding:10px;border:0;border-radius:8px;background:#18181b;color:#fff;font:inherit;font-weight:500;cursor:pointer}
+button:hover{background:#27272a}.err{color:#b91c1c;margin:12px 0 0}
 </style></head><body>
 <form method="post" action="/login">
-<img src="/doczin.svg?state=sleep&size=84" width="84" height="84" alt="Doczin">
-<h1>DocRec</h1><p>O Doczin está guardando seus vídeos. Digite a senha para entrar.</p>
+<img src="/doczin.svg?state=happy&color=18181b&size=40" width="40" height="40" alt="Doczin">
+<h1>Entrar no DocRec</h1><p>Digite a senha da sua empresa.</p>
 <label for="password">Senha</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
 <button type="submit">Entrar</button>{{msg}}
@@ -562,6 +562,58 @@ def rebuild_one(vid: str):
         raise HTTPException(404, "Vídeo não está pronto.")
     problems = render.rebuild_for_video(vid)
     return {"ok": not problems, "problems": problems}
+
+
+_doczin_lock = threading.Lock()
+
+
+@app.get("/api/videos/{vid}/doczin")
+def doczin_info(vid: str):
+    return actions.info(vid)
+
+
+@app.post("/api/videos/{vid}/doczin")
+def doczin_action(vid: str, body: dict):
+    """Ações fixas do Doczin sobre o documento."""
+    action = str((body or {}).get("action", ""))
+    if not _doczin_lock.acquire(timeout=1):
+        raise HTTPException(409, "O Doczin já está ajustando um documento. Espere um pouco.")
+    try:
+        if action == "replace":
+            out = actions.replace_term(vid, str(body.get("old", "")), str(body.get("new", "")))
+        elif action == "remove_section":
+            out = actions.remove_section(vid, int(body.get("section", -1)))
+        elif action == "redo_section":
+            out = actions.redo_section(vid, int(body.get("section", -1)))
+        elif action == "shorten":
+            out = actions.shorten(vid)
+        elif action == "undo":
+            out = actions.undo(vid)
+        else:
+            raise HTTPException(400, "Ação desconhecida.")
+    except actions.DoczinError as e:
+        raise HTTPException(400, str(e))
+    except summarize.LLMError as e:
+        raise HTTPException(502, f"A IA não respondeu agora ({str(e)[:160]}). Nada foi mudado.")
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Pedido inválido.")
+    finally:
+        _doczin_lock.release()
+    return {**out, **actions.info(vid)}
+
+
+@app.post("/api/videos/{vid}/doczin/chat")
+def doczin_chat(vid: str, body: dict):
+    """Conversa com o Doczin sobre um documento. Mudanças só voltam como proposta de ação."""
+    history = (body or {}).get("messages") or []
+    if not isinstance(history, list):
+        raise HTTPException(400, "Pedido inválido.")
+    try:
+        return actions.chat(vid, history)
+    except actions.DoczinError as e:
+        raise HTTPException(400, str(e))
+    except summarize.LLMError as e:
+        raise HTTPException(502, f"O Doczin não conseguiu responder agora ({str(e)[:160]}).")
 
 
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
