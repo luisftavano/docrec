@@ -202,13 +202,13 @@ audio { background: transparent; }
 .md h2 { font-size: 16px; margin: 18px 0 6px; } .md p, .md ul { margin: 6px 0; }
 
 /* Doczin: botão flutuante no canto e chat */
-.dz-fab { position: fixed; right: 24px; bottom: 20px; z-index: 70; width: 72px; height: 72px; padding: 0; border: 0; background: transparent; cursor: pointer;
+.dz-fab { position: fixed; right: 24px; bottom: 16px; z-index: 70; width: 84px; height: 84px; padding: 0; border: 0; background: transparent; cursor: pointer;
   display: grid; place-items: center; border-radius: 16px; }
 .dz-fab img { display: block; filter: drop-shadow(0 8px 14px rgba(79,70,229,.28)); animation: bob 3.2s ease-in-out infinite; transition: transform .2s; }
 .dz-fab:hover img { transform: scale(1.06); }
 .dz-fab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 @keyframes bob { 50% { transform: translateY(-3px) rotate(-3deg); } }
-.dz-tip { position: absolute; right: 6px; bottom: calc(100% + 6px); background: #fff; color: var(--text); font-size: 13px; font-weight: 500; padding: 7px 12px;
+.dz-tip { position: absolute; right: 8px; bottom: calc(100% - 2px); background: #fff; color: var(--text); font-size: 13px; font-weight: 500; padding: 7px 12px;
   border-radius: 12px; border: 1px solid var(--line); white-space: nowrap; box-shadow: 0 4px 12px rgba(15,23,42,.08); pointer-events: none;
   animation: tipin .35s ease-out .6s both; }
 .dz-tip::after { content: ""; position: absolute; right: 26px; top: 100%; width: 9px; height: 9px; background: #fff; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
@@ -216,7 +216,7 @@ audio { background: transparent; }
 @keyframes tipin { from { opacity: 0; transform: translateY(4px); } }
 .dz-fab.open .dz-tip { display: none; }
 
-.dz-panel { position: fixed; right: 24px; bottom: 104px; z-index: 70; width: 390px; height: min(620px, calc(100vh - 136px)); background: #fff;
+.dz-panel { position: fixed; right: 24px; bottom: 112px; z-index: 70; width: 390px; height: min(620px, calc(100vh - 136px)); background: #fff;
   border-radius: 20px; box-shadow: 0 0 0 1px rgba(15,23,42,.06), 0 28px 70px rgba(15,23,42,.28); display: flex; flex-direction: column; overflow: hidden;
   transform-origin: bottom right; animation: pop .2s cubic-bezier(.22,1,.36,1); }
 @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.96); } }

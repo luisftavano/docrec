@@ -352,7 +352,7 @@
   function renderDz() {
     const q = $('#dz-quick'); if (!q) return;
     const busy = dz.busy || dz.thinking;
-    $('#dz-fab-img').src = dzUrl(busy ? 'working' : 'happy', 64);
+    $('#dz-fab-img').src = dzUrl(busy ? 'working' : 'happy', 80);
     $('#dz-text').disabled = !cfg.summary || !dzId; $('#dz-input').querySelector('.send').disabled = !cfg.summary || !dzId;
     $('#dz-clip').disabled = !cfg.summary || !dzId || attaching;
     renderAttached();
