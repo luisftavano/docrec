@@ -11,7 +11,8 @@
   const dzUrl = (state, size = 28, color = (state === 'working' ? DZ_BUSY : DZ)) => `/doczin.svg?state=${state}&size=${size}&color=${color}`;
   let mascotState = 'happy';
   let dragging = false;
-  function setMascot(state) { if (state !== mascotState) { mascotState = state; const m = $('#mascot'); if (m) m.src = dzUrl(state, 28); } }
+  function setMascot(state) { if (state !== mascotState) { mascotState = state; const m = $('#mascot'); if (m) m.src = dzUrl(state, 28); if (!heroHover) { const h = $('#hero-img'); if (h) h.src = dzUrl(state, 112); } } }
+  let heroHover = false;
   const DOC_IC = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
   function updateMascot() {
     const up = uploads.filter((u) => u.status === 'up').length;
@@ -343,6 +344,47 @@
       syncDzDocs(); renderDz(); setTimeout(() => { const t = $('#dz-text'); if (!t.disabled) t.focus(); }, 60);
     }
   }
+  // Doczin do topo: fala em balões, olha para o mouse e abre o chat num clique.
+  const HERO_LINES = [
+    'Oi! Eu sou o Doczin.',
+    'Me manda um vídeo que eu viro documento.',
+    'Eu escrevo e coloco os prints da tela.',
+    'Áudio de reunião também serve!',
+    'Clica em mim pra gente conversar.',
+  ];
+  let heroIdx = 0;
+  function heroSay(text) {
+    const b = $('#hero-bubble'); if (!b || b.textContent === text) return;
+    b.classList.add('swap');
+    setTimeout(() => { b.textContent = text; b.classList.remove('swap'); }, 250);
+  }
+  function heroTick() {
+    if (heroHover) return;
+    if (mascotState === 'working') return heroSay('Trabalhando nos seus documentos…');
+    heroIdx = (heroIdx + 1) % HERO_LINES.length; heroSay(HERO_LINES[heroIdx]);
+  }
+  function heroInit() {
+    const btn = $('#hero-dz'); if (!btn) return;
+    const tilt = btn.querySelector('.hero-tilt'), img = $('#hero-img');
+    btn.addEventListener('mouseenter', () => { heroHover = true; img.src = dzUrl('wow', 112); heroSay('Bora conversar? É só clicar!'); });
+    btn.addEventListener('mouseleave', () => { heroHover = false; img.src = dzUrl(mascotState, 112); });
+    btn.addEventListener('click', () => { setPanel(true); heroSay('Tô te esperando ali no canto!'); });
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let raf = 0;
+      document.addEventListener('pointermove', (e) => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const r = btn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 500)), dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 400));
+          tilt.style.transform = `translate(${dx * 6}px, ${dy * 4}px) rotate(${dx * 8}deg)`;
+        });
+      });
+    }
+    setInterval(heroTick, 4200);
+  }
+  heroInit();
+
   function showTip() {
     let seen = false; try { seen = localStorage.getItem('docrec-dz-seen') === '1'; } catch { /* ignora */ }
     if (seen) return;

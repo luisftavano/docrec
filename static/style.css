@@ -339,9 +339,26 @@ h1, h2, h3, .page-title, .m-title, .label, legend { font-family: var(--head); }
   background: linear-gradient(45deg, var(--red) 0 calc(50% - 1.5px), var(--ink) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
 
 .eyebrow { color: #fff; display: inline-block; background: var(--red); border: 2px solid var(--ink); padding: 2px 8px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-.hero h1 { font-size: 40px; line-height: 1.08; font-weight: 700; letter-spacing: -.035em; }
+.hero h1 { font-size: 30px; line-height: 1.1; font-weight: 700; letter-spacing: -.035em; }
 .hero .lead { color: #2b2b28; }
 .hero img { filter: drop-shadow(4px 5px 0 rgba(10,34,56,.9)); }
+/* Doczin do topo: à esquerda, no meio, com balão e animação */
+.hero { gap: 22px; }
+.hero-dz { flex: none; width: 190px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; cursor: pointer; font: inherit; color: inherit; }
+.hero-dz:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.hero-bubble { position: relative; display: grid; place-items: center; min-height: 52px; max-width: 190px; padding: 7px 12px; background: #fff; color: var(--ink);
+  border: 2px solid var(--ink); border-radius: var(--r); box-shadow: 3px 3px 0 var(--ink); font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center;
+  animation: bubble-float 3.6s ease-in-out infinite; transition: opacity .25s, transform .25s; }
+.hero-bubble::after { content: ""; position: absolute; left: 50%; top: 100%; width: 10px; height: 10px; background: #fff; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
+  transform: translate(-50%, -5px) rotate(45deg); }
+.hero-bubble.swap { opacity: 0; transform: translateY(4px) scale(.96); }
+@keyframes bubble-float { 50% { translate: 0 -4px; } }
+.hero-tilt { display: block; transition: transform .35s cubic-bezier(.22,1,.36,1); }
+.hero-tilt img { display: block; animation: hero-bob 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
+.hero-dz:hover .hero-tilt img { animation: hero-wiggle .6s ease-in-out infinite; }
+@keyframes hero-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 30% { transform: translateY(-9px) rotate(-4deg); } 60% { transform: translateY(-3px) rotate(3deg); } }
+@keyframes hero-wiggle { 0%, 100% { transform: translateY(-6px) rotate(-7deg) scale(1.04); } 50% { transform: translateY(-6px) rotate(7deg) scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .hero-bubble, .hero-tilt img, .hero-dz:hover .hero-tilt img { animation: none; } }
 
 .card { border: 2px solid var(--ink); box-shadow: var(--shadow); }
 .card-head h2 { font-size: 20px; }
@@ -450,7 +467,8 @@ mark { border-radius: 0; }
   .lib-head { flex-wrap: wrap; } .lib-head input { max-width: none; }
   .modal { padding: 0; } .modal-box { height: 100vh; border-radius: 0; }
   .nav a { padding: 6px 8px; }
-  .hero h1 { font-size: 28px; }
+  .hero h1 { font-size: 23px; }
+  .hero-dz { width: 116px; } .hero-bubble { font-size: 11.5px; min-height: 44px; padding: 5px 8px; }
   .logo { font-size: 18px; }
   .client img { height: 16px; } .top-in { gap: 14px; padding: 0 14px; } .hero img { width: 72px; height: 72px; }
   .dz-panel { left: 10px; right: 10px; width: auto; bottom: 92px; height: calc(100vh - 110px); }
